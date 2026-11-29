@@ -47,12 +47,62 @@ export function buildErrors(output: string): string {
 /** The Razor class a file defines: Checkout.razor is <Checkout />. */
 export const componentName = (entry: string) => basename(entry).replace(/\.razor$/, "");
 
+/**
+ * Where this process builds the project. One process at a time owns .tulpar/blazor (its warm caches ship in the
+ * image), held by a lock file with its pid; another process building the same project meanwhile (two test files at
+ * once) gets a folder of its own, deleted when it exits, so neither builds over the other. A lock whose process is
+ * gone is taken over.
+ */
+const dirs = new Map<string, string>();
+export function buildDir(root: string): string {
+  const known = dirs.get(root);
+  if (known) return known;
+  const base = join(root, ".tulpar");
+  mkdirSync(base, { recursive: true });
+  const lock = join(base, "blazor.lock");
+  const take = () => {
+    try {
+      writeFileSync(lock, String(process.pid), { flag: "wx" });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (e) {
+      return (e as NodeJS.ErrnoException).code === "EPERM";
+    }
+  };
+  let owned = take();
+  if (!owned) {
+    const holder = Number(readFileSync(lock, "utf8").trim());
+    if (!holder || !alive(holder)) {
+      rmSync(lock, { force: true });
+      owned = take();
+    }
+  }
+  const dir = owned ? join(base, "blazor") : join(base, `blazor-${process.pid}`);
+  dirs.set(root, dir);
+  process.once("exit", () => {
+    try {
+      if (owned) rmSync(lock, { force: true });
+      else rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* best effort */
+    }
+  });
+  return dir;
+}
+
 export async function build(params: BuildParams, config: HarnessConfig): Promise<BuildResult> {
   const { root, entry, frame } = params;
   const csproj = readdirSync(root).find((f) => f.endsWith(".csproj"));
   if (!csproj) return { ok: false, log: "The project has no .csproj." };
   const name = componentName(entry);
-  const dir = join(root, ".tulpar", "blazor");
+  const dir = buildDir(root);
   const generated = join(dir, "Generated");
   rmSync(generated, { recursive: true, force: true });
   mkdirSync(generated, { recursive: true });
