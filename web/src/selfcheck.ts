@@ -165,8 +165,35 @@ export async function runSelfCheck(o: SelfCheckOptions): Promise<{ reference: st
 }
 
 /** Runs the self-check once, a while after the server starts; returns a function that cancels it. */
-export function startSelfCheck(o: SelfCheckOptions): () => void {
-  const timer = setTimeout(() => void runSelfCheck(o), o.delayMs ?? 120_000);
+/**
+ * Runs the self-check once, a while after the server starts; returns a function that cancels it. Only for an image it
+ * has not checked yet: a machine that wakes from idle (Fly stops it when no one is connected) runs the image it
+ * checked after the deploy, and checking again would hold the queue for minutes while a visitor waits. The image
+ * checked is kept on the data volume (out/), with the image Fly says this machine runs (FLY_IMAGE_REF).
+ */
+export function startSelfCheck(o: SelfCheckOptions & { image?: string; stateFile?: string }): () => void {
+  const image = o.image ?? process.env.FLY_IMAGE_REF;
+  const stateFile = o.stateFile ?? join(o.repoRoot, "out", "selfcheck-image");
+  let checked: string | undefined;
+  try {
+    checked = readFileSync(stateFile, "utf8").trim();
+  } catch {
+    /* never checked here */
+  }
+  if (image && checked === image) {
+    o.log(JSON.stringify({ event: "selfcheck", skipped: "this image was checked when it was deployed", image }));
+    return () => {};
+  }
+  const timer = setTimeout(() => {
+    void runSelfCheck(o).then(() => {
+      if (!image) return;
+      try {
+        writeFileSync(stateFile, image);
+      } catch {
+        /* the next start checks again */
+      }
+    });
+  }, o.delayMs ?? 120_000);
   timer.unref();
   return () => clearTimeout(timer);
 }

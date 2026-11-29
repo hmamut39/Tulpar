@@ -1,12 +1,13 @@
 // The self-check after a deploy, run here on a project this machine can build (Leptos): the reference passes, a
 // hard-coded colour is caught, and one line is logged per project. In production it runs Compose and Vaadin.
 
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cargoFound } from "../../adapters/leptos/src/sdk.ts";
 import { crateSource } from "../../adapters/leptos/src/components.ts";
-import { runSelfCheck, SELF_CHECKS, type SelfCheckCase } from "../src/selfcheck.ts";
+import { runSelfCheck, SELF_CHECKS, startSelfCheck, type SelfCheckCase } from "../src/selfcheck.ts";
 
 const repo = resolve(import.meta.dirname, "../..");
 const ready = cargoFound() && existsSync(join(repo, "examples/leptos-thaw/Cargo.lock")) && !!crateSource(join(repo, "examples/leptos-thaw"), "thaw");
@@ -21,6 +22,19 @@ const leptos: SelfCheckCase = {
 };
 
 describe("self-check after a deploy", () => {
+  it("runs once per image: a machine waking on an image it checked skips it, a new image is checked and noted", async () => {
+    const state = join(mkdtempSync(join(tmpdir(), "tulpar-selfcheck-")), "selfcheck-image");
+    writeFileSync(state, "registry.fly.io/tulpar:old");
+    const lines: string[] = [];
+    let turns = 0;
+    const exclusive = async <T>(fn: () => Promise<T>) => (turns++, fn());
+    startSelfCheck({ repoRoot: repo, exclusive, log: (l) => lines.push(l), cases: [], delayMs: 0, image: "registry.fly.io/tulpar:old", stateFile: state });
+    expect(JSON.parse(lines[0]!)).toMatchObject({ event: "selfcheck", skipped: expect.stringMatching(/checked/) });
+    startSelfCheck({ repoRoot: repo, exclusive, log: (l) => lines.push(l), cases: [], delayMs: 0, image: "registry.fly.io/tulpar:new", stateFile: state });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(readFileSync(state, "utf8")).toBe("registry.fly.io/tulpar:new");
+  });
+
   it("has a reference on disk for every project it checks, and a colour defect that changes it", () => {
     for (const c of SELF_CHECKS) {
       expect(existsSync(join(repo, "cli/test/golden", c.reference, c.entry)), c.reference).toBe(true);
