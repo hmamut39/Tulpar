@@ -49,12 +49,13 @@ jobs:
         env:
           FLY_SANDBOX_TOKEN: ${{ secrets.FLY_SANDBOX_TOKEN }}
         run: |
-          echo "$FLY_API_TOKEN" | docker login registry.fly.io -u x --password-stdin >/dev/null
-          if docker manifest inspect "registry.fly.io/tulpar:$SHA" >/dev/null 2>&1; then
-            # The sandbox's own deploy key (FLY_SANDBOX_TOKEN): the server's key is limited to the server's app.
-            FLY_API_TOKEN="$FLY_SANDBOX_TOKEN" flyctl deploy --config fly.sandbox.toml --app tulpar-sandbox --image "registry.fly.io/tulpar:$SHA"
+          # The sandbox's own key and registry (CI pushes the tested image there too): the server's key is limited to
+          # the server's app, and each app's images are its own.
+          echo "$FLY_SANDBOX_TOKEN" | docker login registry.fly.io -u x --password-stdin >/dev/null
+          if docker manifest inspect "registry.fly.io/tulpar-sandbox:$SHA" >/dev/null 2>&1; then
+            FLY_API_TOKEN="$FLY_SANDBOX_TOKEN" flyctl deploy --config fly.sandbox.toml --app tulpar-sandbox --image "registry.fly.io/tulpar-sandbox:$SHA"
           else
-            echo "::warning::No tested image for $SHA in the registry; the sandbox keeps its image."
+            echo "::warning::No tested image for $SHA in the sandbox's registry; the sandbox keeps its image."
           fi
       - name: Release the tested image
         if: steps.ready.outputs.ok

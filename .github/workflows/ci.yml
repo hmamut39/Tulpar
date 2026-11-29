@@ -138,3 +138,14 @@ jobs:
           echo "$FLY_API_TOKEN" | docker login registry.fly.io -u x --password-stdin
           docker tag tulpar:ci registry.fly.io/tulpar:${{ github.sha }}
           docker push registry.fly.io/tulpar:${{ github.sha }}
+      # The same image for the sandbox machine (fly.sandbox.toml): Fly keeps each app's images to itself, so it is
+      # pushed to the sandbox's registry too, with the sandbox's own deploy key.
+      - name: Push the tested image to the sandbox's registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          FLY_SANDBOX_TOKEN: ${{ secrets.FLY_SANDBOX_TOKEN }}
+        run: |
+          if [ -z "$FLY_SANDBOX_TOKEN" ]; then echo "::notice::FLY_SANDBOX_TOKEN is not set; the sandbox keeps its image."; exit 0; fi
+          echo "$FLY_SANDBOX_TOKEN" | docker login registry.fly.io -u x --password-stdin
+          docker tag tulpar:ci registry.fly.io/tulpar-sandbox:${{ github.sha }}
+          docker push registry.fly.io/tulpar-sandbox:${{ github.sha }}

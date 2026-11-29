@@ -1,7 +1,7 @@
 // The self-check after a deploy, run here on a project this machine can build (Leptos): the reference passes, a
 // hard-coded colour is caught, and one line is logged per project. In production it runs Compose and Vaadin.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { cargoFound } from "../../adapters/leptos/src/sdk.ts";
@@ -24,8 +24,10 @@ describe("self-check after a deploy", () => {
   it("has a reference on disk for every project it checks, and a colour defect that changes it", () => {
     for (const c of SELF_CHECKS) {
       expect(existsSync(join(repo, "cli/test/golden", c.reference, c.entry)), c.reference).toBe(true);
-      const files = { [c.entry]: readFileSync(join(repo, "cli/test/golden", c.reference, c.entry), "utf8") };
-      expect(c.colour(files)[c.entry], `${c.reference}: the colour defect changes nothing`).not.toBe(files[c.entry]);
+      const dir = join(repo, "cli/test/golden", c.reference);
+      const files = Object.fromEntries(readdirSync(dir).map((f) => [f, readFileSync(join(dir, f), "utf8")]));
+      expect(c.colour(files), `${c.reference}: the colour defect changes nothing`).not.toEqual(files);
+      if (c.prepare) expect(c.prepare(files), `${c.reference}: the probe changes nothing`).not.toEqual(files);
     }
   });
 
@@ -39,5 +41,16 @@ describe("self-check after a deploy", () => {
     expect(line).toMatchObject({ event: "selfcheck", reference: "leptos", ok: true, colourCaught: true, failing: [] });
     expect(line.passed).toEqual(expect.arrayContaining(["build", "render", "colors", "layout", "text", "tests", "reusable", "accessible"]));
     expect(line.tokens.some((t: string) => /font-size|fontSize|lineHeight|spacing/i.test(t))).toBe(true);
+  });
+
+  // The web case runs its tests with the sandbox probe added: here, as in the sandbox, the test browser reaches nothing
+  // outside, so the probe passes; its network calls fail the safety check, which this case expects.
+  it.skipIf(!existsSync(join(repo, "examples/carbon-react/node_modules/@carbon/react")))("runs the React reference with the sandbox probe, which finds the network shut", { timeout: 600_000 }, async () => {
+    const lines: string[] = [];
+    const react = SELF_CHECKS.find((c) => c.reference === "carbon-react")!;
+    const results = await runSelfCheck({ repoRoot: repo, exclusive: (fn) => fn(), log: (l) => lines.push(l), cases: [react] });
+    const line = JSON.parse(lines[0]!);
+    expect(results, JSON.stringify(line.failing)).toEqual([{ reference: "carbon-react", ok: true }]);
+    expect(line.passed).toContain("tests");
   });
 });

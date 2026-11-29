@@ -21,9 +21,47 @@ export interface SelfCheckCase {
   scale: Scale;
   /** The reference with one hard-coded colour, in its own language. */
   colour: (files: Record<string, string>) => Record<string, string>;
+  /** Changes to the reference before it is checked (a probe added to its tests). */
+  prepare?: (files: Record<string, string>) => Record<string, string>;
+  /** Checks expected to fail on the prepared reference (the probe's network calls fail the safety check, as they should). */
+  expectFailing?: string[];
 }
 
+/**
+ * The sandbox probe, added to the React reference's tests: generated tests run in the sandbox machine, and must reach
+ * nothing outside it, by address or by name. If one is reached, the tests check fails and the self-check says so.
+ */
+export const SANDBOX_PROBE = `
+
+describe("the sandbox", () => {
+  it("reaches nothing outside", async () => {
+    for (const url of ["http://1.1.1.1/", "https://example.com/"]) {
+      let reached = false;
+      try {
+        await fetch(url, { mode: "no-cors", signal: AbortSignal.timeout(5000) });
+        reached = true;
+      } catch {
+        // blocked, as it must be
+      }
+      expect(reached, url).toBe(false);
+    }
+  });
+});
+`;
+
 export const SELF_CHECKS: SelfCheckCase[] = [
+  {
+    // The web path through the sandbox machine: Carbon React's reference, built, rendered and tested there, with the
+    // sandbox probe in its tests.
+    reference: "carbon-react",
+    project: "carbon-react",
+    entry: "OrderCard.tsx",
+    test: "OrderCard.test.tsx",
+    scale: { font: "IBM Plex Sans", title: [20, 28], body: [14, 20], padding: 16, gap: 8 },
+    colour: (f) => ({ ...f, "OrderCard.css": f["OrderCard.css"]!.replace("color: var(--cds-text-primary, #161616);", "color: #161616;") }),
+    prepare: (f) => ({ ...f, "OrderCard.test.tsx": f["OrderCard.test.tsx"]! + SANDBOX_PROBE }),
+    expectFailing: ["safety"],
+  },
   {
     // Material 3's default theme, as Flutter's: titleLarge 22/28 onSurface, bodyMedium 14/20 onSurfaceVariant, on surface.
     reference: "compose",
@@ -93,11 +131,13 @@ export async function runSelfCheck(o: SelfCheckOptions): Promise<{ reference: st
         try {
           const golden = join(o.repoRoot, "cli", "test", "golden", c.reference);
           const files = Object.fromEntries(readdirSync(golden).map((f) => [f, readFileSync(join(golden, f), "utf8")]));
-          const { report, tokens } = await verifyFiles(o.repoRoot, c, "reference", files);
-          const failing = report.checks.filter((x) => x.status === "fail");
+          const { report, tokens } = await verifyFiles(o.repoRoot, c, "reference", c.prepare ? c.prepare(files) : files);
+          const failing = report.checks.filter((x) => x.status === "fail" && !c.expectFailing?.includes(x.id));
           const colour = (await verifyFiles(o.repoRoot, c, "colour", c.colour(files))).report;
           const caught = colour.checks.find((x) => x.id === "colors")?.status === "fail";
-          const ok = !failing.length && caught;
+          // A case with a test must have run it: the probe in it is the proof that the sandbox reaches nothing.
+          const tested = !c.test || report.checks.find((x) => x.id === "tests")?.status === "pass";
+          const ok = !failing.length && caught && tested;
           results.push({ reference: c.reference, ok });
           o.log(
             JSON.stringify({
