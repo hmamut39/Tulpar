@@ -23,6 +23,11 @@ interface Config {
   rules?: string[];
   /** One line of the design system's markup, shown to the model, e.g. <MudButton Variant="Variant.Filled">Save</MudButton>. */
   example?: string;
+  /**
+   * Whether the .NET runner can run this project's bUnit tests: it holds one design system's packages (MudBlazor's,
+   * deploy/dotnet-runner.ts). False for another, whose tests are then not checked rather than failed for want of its package.
+   */
+  runnerTests?: boolean;
 }
 
 const config = (p: ProjectParams) => p.config as Config;
@@ -78,6 +83,7 @@ serve({
   test: async (params) => {
     const runner = process.env.TULPAR_DOTNET_RUNNER;
     if (!runner) return { status: "unsupported", reason: "no .NET runner is configured (TULPAR_DOTNET_RUNNER)" };
+    if (config(params).runnerTests === false) return { status: "unsupported", reason: `the .NET runner does not have ${config(params).packages?.[0] ?? "this design system"} yet` };
     const file = join(params.root, params.entry);
     const sources = sourcesBeside(dirname(file), basename(file));
     try {
@@ -99,7 +105,7 @@ serve({
       files: [
         { path: "{name}.razor", role: "component", description: "The component, with no required parameters; it renders the whole design. Any logic goes in an @code block in this file." },
         { path: "{name}.razor.css", role: "styles", description: "Scoped styles for the component's own layout (design-system components style themselves)." },
-        ...(process.env.TULPAR_DOTNET_RUNNER ? [{ path: "{name}Test.cs", role: "test" as const, description: `Its tests (bUnit with xUnit): public class {name}Test : BunitContext, whose constructor sets up the design system's services (${[...(c.harness?.services ?? []).map((s) => s.replace(/^builder\./, "")), "JSInterop.Mode = JSRuntimeMode.Loose;"].join(" ")}); each [Fact] renders it with Render<{name}>(), finds elements with cut.Find("[data-figma-id='…']"), clicks with .Click(), and asserts with Assert.Equal on TextContent.Trim().` }] : []),
+        ...(process.env.TULPAR_DOTNET_RUNNER && c.runnerTests !== false ? [{ path: "{name}Test.cs", role: "test" as const, description: `Its tests (bUnit with xUnit): public class {name}Test : BunitContext, whose constructor sets up the design system's services (${[...(c.harness?.services ?? []).map((s) => s.replace(/^builder\./, "")), "JSInterop.Mode = JSRuntimeMode.Loose;"].join(" ")}); each [Fact] renders it with Render<{name}>(), finds elements with cut.Find("[data-figma-id='…']"), clicks with .Click(), and asserts with Assert.Equal on TextContent.Trim().` }] : []),
       ],
       entry: "{name}.razor",
       rules: [

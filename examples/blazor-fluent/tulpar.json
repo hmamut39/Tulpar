@@ -30,6 +30,7 @@
       "Colours are Fluent's tokens: var(--colorNeutralForeground1, #242424) for text, var(--colorNeutralForeground2, #424242) for secondary text, var(--colorNeutralBackground1, #ffffff) for surfaces, var(--colorNeutralStroke1, #d1d1d1) for borders, var(--colorBrandBackground, #0f6cbd) for the brand.",
       "Form fields carry their own label: <FluentTextInput Label=\"Email\" TextInputType=\"TextInputType.Email\" @bind-Value=\"email\" />, <FluentCheckbox Label=\"Remember me\" @bind-Value=\"remember\" />. Buttons: <FluentButton Appearance=\"ButtonAppearance.Primary\" Type=\"ButtonType.Submit\">."
     ],
-    "example": "<FluentButton Appearance=\"ButtonAppearance.Primary\">Save</FluentButton>"
+    "example": "<FluentButton Appearance=\"ButtonAppearance.Primary\">Save</FluentButton>",
+    "runnerTests": false
   }
 }
