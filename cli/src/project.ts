@@ -16,8 +16,21 @@ export async function loadProject(dir: string): Promise<Project> {
   return { root, config, params: { root, config: (config[config.adapter] as Record<string, unknown>) ?? {} } };
 }
 
-/** Start the project's adapter. Adapters are separate programs; the core only talks to them over stdio. */
+/**
+ * Start the project's adapter. Adapters are separate programs; the core only talks to them over stdio, or, where
+ * TULPAR_ADAPTER_RUNNER names a sandbox machine (the server), over a connection to it: the code an adapter builds
+ * and runs then never runs on the machine that holds the keys and the accounts. The sandbox has the built-in
+ * projects only (it is the same image); a design system added from npm lives on the server's volume, so it is not
+ * offered there until it can be sent along.
+ */
 export function startAdapter(project: Project): Promise<AdapterHost> {
+  const runner = process.env.TULPAR_ADAPTER_RUNNER;
+  if (runner) {
+    if (!project.root.startsWith(resolve(import.meta.dirname, "../../examples"))) {
+      return Promise.reject(new Error("Design systems added from npm are paused while every build moves to a sandbox machine."));
+    }
+    return AdapterHost.connect(runner, project.config.adapter);
+  }
   const main = resolve(import.meta.dirname, "../../adapters", project.config.adapter, "src/main.ts");
   return AdapterHost.start(process.execPath, [main]);
 }

@@ -22,7 +22,7 @@ ENV NODE_ENV=production PORT=8080 PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
 # IBM Plex (Carbon), Roboto (Material UI), Inter and Open Sans (common in designs); all open licences.
 # (Debian ships IBM Plex in its contrib section, which the base image does not enable.)
 RUN sed -i 's/^Components: main$/Components: main contrib/' /etc/apt/sources.list.d/debian.sources \
- && apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl xz-utils unzip libicu72 gcc libc6-dev \
+ && apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl xz-utils unzip libicu72 gcc libc6-dev iptables \
       fonts-ibm-plex fonts-roboto fonts-inter fonts-open-sans \
  && rm -rf /var/lib/apt/lists/* \
  && mkdir -p /opt/flutter /opt/dotnet /opt/rust && chown node:node /app /opt/flutter /opt/dotnet /opt/rust
@@ -100,7 +100,8 @@ RUN node deploy/manifests.ts
 # Flutter's widget index and theme, read now: an idle machine restarts and would lose them.
 RUN node deploy/warm-flutter.ts
 # The Blazor examples' packages, components and themes, fetched and read now: nothing downloads during a run.
-RUN (cd examples/blazor-mud && dotnet restore) && (cd examples/blazor-fluent && dotnet restore) && node deploy/warm-blazor.ts \n && rm -rf examples/blazor-mud/.tulpar/blazor/out examples/blazor-mud/.tulpar/blazor/bin examples/blazor-fluent/.tulpar/blazor/out examples/blazor-fluent/.tulpar/blazor/bin
+RUN (cd examples/blazor-mud && dotnet restore) && (cd examples/blazor-fluent && dotnet restore) && node deploy/warm-blazor.ts \
+ && rm -rf examples/blazor-mud/.tulpar/blazor/out examples/blazor-mud/.tulpar/blazor/bin examples/blazor-fluent/.tulpar/blazor/out examples/blazor-fluent/.tulpar/blazor/bin
 # The Leptos example's crates, compiled once: a run compiles only the generated component.
 RUN (cd examples/leptos-thaw && CARGO_HOME=/opt/rust/cargo RUSTUP_HOME=/opt/rust/rustup /opt/rust/cargo/bin/cargo fetch --locked) && node deploy/warm-leptos.ts \
  && rm -rf examples/leptos-thaw/.tulpar/leptos/out \
@@ -108,7 +109,7 @@ RUN (cd examples/leptos-thaw && CARGO_HOME=/opt/rust/cargo RUSTUP_HOME=/opt/rust
 
 # Figma data and outputs persist in a volume; the app expects them at .cache/figma and out/.
 # deploy/start.sh prepares the volume as root, then runs the server as the "node" user.
-RUN mkdir -p data/figma data/out && ln -s /app/data/figma .cache/figma && ln -s /app/data/out out && chmod +x deploy/start.sh
+RUN mkdir -p data/figma data/out && ln -s /app/data/figma .cache/figma && ln -s /app/data/out out && chmod +x deploy/start.sh deploy/start-sandbox.sh
 
 USER root
 EXPOSE 8080

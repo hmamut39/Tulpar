@@ -7,7 +7,7 @@ export { roundTrip, type RoundTripReport } from "./figma/roundtrip.ts";
 export * from "./code-model.ts";
 export { readDtcg, flatName, parseColor, parseDimension, type DtcgDocument, type DtcgOptions, type DtcgResult, type RawToken } from "./tokens/dtcg.ts";
 export * from "./adapter/protocol.ts";
-export { AdapterHost, AdapterError } from "./adapter/host.ts";
+export { AdapterHost, AdapterError, filesFor, withoutSecrets, type SentFile } from "./adapter/host.ts";
 export { serve, type Handlers } from "./adapter/serve.ts";
 export { indexCoverage, tokenCoverage, type IndexCoverage, type TokenCoverage } from "./coverage.ts";
 export { FEATURES, features, prepareCode, type Features, type FeatureName, type PairEvidence, type PropPair } from "./match/features.ts";

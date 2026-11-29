@@ -40,6 +40,19 @@ jobs:
         if: steps.ready.outputs.ok
         id: before
         run: echo "image=$(flyctl image show --app tulpar --json | jq -r '(if type == "array" then .[0] else . end) | .Registry + "/" + .Repository + "@" + .Digest')" >> "$GITHUB_OUTPUT"
+      # The sandbox machine (fly.sandbox.toml), where every build, render and test runs, gets the same image first, so
+      # the server never talks to an older or newer sandbox than itself.
+      - name: Release the tested image to the sandbox
+        if: steps.ready.outputs.ok
+        # Until the server sends its checks there (TULPAR_ADAPTER_RUNNER), a failure here is reported, not fatal.
+        continue-on-error: true
+        run: |
+          echo "$FLY_API_TOKEN" | docker login registry.fly.io -u x --password-stdin >/dev/null
+          if docker manifest inspect "registry.fly.io/tulpar:$SHA" >/dev/null 2>&1; then
+            flyctl deploy --config fly.sandbox.toml --app tulpar-sandbox --image "registry.fly.io/tulpar:$SHA"
+          else
+            echo "::warning::No tested image for $SHA in the registry; the sandbox keeps its image."
+          fi
       - name: Release the tested image
         if: steps.ready.outputs.ok
         run: |

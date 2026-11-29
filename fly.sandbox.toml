@@ -1,0 +1,39 @@
+# The sandbox machine: every build, render and test of code Tulpar did not write runs here, never on the server
+# that holds the keys and the accounts. The same image as the server (the Deploy workflow releases both), started
+# by deploy/start-sandbox.sh: no secrets, no volume, outgoing connections blocked. One check per machine start; the
+# process exits after it, so the next check starts from the clean image. No public address: the server reaches it
+# on Fly's private network (TULPAR_ADAPTER_RUNNER in fly.toml).
+app = "tulpar-sandbox"
+primary_region = "iad"
+
+[experimental]
+  cmd = ["deploy/start-sandbox.sh"]
+
+[env]
+  NODE_ENV = "production"
+  PORT = "8090"
+
+[[services]]
+  internal_port = 8090
+  protocol = "tcp"
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[services.ports]]
+    port = 8090
+
+  # One check at a time per machine.
+  [services.concurrency]
+    type = "connections"
+    soft_limit = 1
+    hard_limit = 1
+
+# Exiting after a check is the plan, not a crash: it stays stopped until the next check starts it.
+[[restart]]
+  policy = "never"
+
+# The same size as the server: builds (Angular, dotnet, cargo) and Chromium run here now.
+[[vm]]
+  size = "shared-cpu-2x"
+  memory = "2gb"
