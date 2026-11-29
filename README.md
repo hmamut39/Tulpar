@@ -69,10 +69,15 @@ npm run mcp                 # the MCP server, for AI coding assistants
 
 Your agent writes the UI; Tulpar checks it. Nothing to install but the plugin:
 
-1. Create an account key at [tulparsi.com/connect](https://tulparsi.com/connect), and set it with your project's design system:
+1. Create an account key at [tulparsi.com/connect?app=mcp](https://tulparsi.com/connect?app=mcp), and set it, with your project's design system, before you start Claude Code. macOS and Linux:
    ```sh
    export TULPAR_KEY=tlp_…            # your key
    export TULPAR_PROJECT=carbon-react  # your design system (tulpar_projects lists them)
+   ```
+   Windows (PowerShell; open a new terminal afterwards):
+   ```powershell
+   setx TULPAR_KEY "tlp_…"
+   setx TULPAR_PROJECT "carbon-react"
    ```
 2. In Claude Code:
    ```

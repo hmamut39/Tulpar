@@ -320,7 +320,7 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
     const account = bearer && accounts ? accounts.byToken(bearer) : undefined;
     if (!account) {
       res.writeHead(401, { "content-type": "application/json", "www-authenticate": 'Bearer realm="tulpar"' });
-      res.end(JSON.stringify({ error: "Send an account key as Authorization: Bearer <key>. Create one at https://tulparsi.com/connect." }));
+      res.end(JSON.stringify({ error: "Send an account key as Authorization: Bearer <key>. Create one at https://tulparsi.com/connect?app=mcp." }));
       return;
     }
     const body = req.method === "POST" ? await readRaw(req) : undefined;

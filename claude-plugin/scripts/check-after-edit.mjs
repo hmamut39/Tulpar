@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // PostToolUse hook: after the agent edits a UI file, Tulpar checks the component (the file and its same-named
 // siblings, e.g. Card.tsx with Card.css) against the project's design system and hands the findings back to the
-// agent. Needs TULPAR_KEY (an account key from https://tulparsi.com/connect) and TULPAR_PROJECT (a project id,
+// agent. Needs TULPAR_KEY (an account key from https://tulparsi.com/connect?app=mcp) and TULPAR_PROJECT (a project id,
 // e.g. carbon-react); without them, or on any error, it says nothing and never blocks the agent.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
