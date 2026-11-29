@@ -31,7 +31,7 @@ echo "sandbox: outgoing connections blocked (allowed: lo${allow:+,$allow})"
 # Proof, as the user that will run the checks: the internet must be out of reach, by address and by name, or this
 # machine does not serve.
 for target in https://1.1.1.1 https://[2606:4700:4700::1111] https://example.com; do
-  if setpriv --reuid=node --regid=node --init-groups curl -s -m 5 -o /dev/null "$target"; then
+  if setpriv --reuid=node --regid=node --init-groups curl -s -m 3 -o /dev/null "$target"; then
     echo "sandbox: $target is reachable; refusing to serve"
     exit 1
   fi

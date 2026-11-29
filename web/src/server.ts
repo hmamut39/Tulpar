@@ -92,7 +92,9 @@ const PAGES: Record<string, string> = { "/": "/index.html", "/benchmark": "/benc
 
 export function listProjects(repoRoot: string): ProjectInfo[] {
   // The built-in examples, then design systems added from the page (out/projects).
-  return [...projectsIn(join(repoRoot, "examples")), ...projectsIn(join(repoRoot, "out", "projects"))];
+  // Design systems added from npm live on this machine's volume, which the sandbox (where every build runs) does not
+  // have: while checks run there, they are not offered.
+  return [...projectsIn(join(repoRoot, "examples")), ...(process.env.TULPAR_ADAPTER_RUNNER ? [] : projectsIn(join(repoRoot, "out", "projects")))];
 }
 
 function projectsIn(base: string): ProjectInfo[] {
@@ -439,6 +441,7 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
       }
 
       if (req.method === "POST" && path === "/api/projects") {
+        if (process.env.TULPAR_ADAPTER_RUNNER) return json(res, 503, { error: "Adding a design system from npm is paused while every build moves to an isolated sandbox. The built-in design systems all work." });
         const body = await readJson(req);
         const given = String(body.accessCode ?? "");
         const code = given ? codes.find((c) => sameSecret(given, c)) : undefined;

@@ -44,8 +44,7 @@ jobs:
       # the server never talks to an older or newer sandbox than itself.
       - name: Release the tested image to the sandbox
         if: steps.ready.outputs.ok
-        # Until the server sends its checks there (TULPAR_ADAPTER_RUNNER), a failure here is reported, not fatal.
-        continue-on-error: true
+        # The server sends every check there (TULPAR_ADAPTER_RUNNER): a sandbox left behind fails the deploy.
         env:
           FLY_SANDBOX_TOKEN: ${{ secrets.FLY_SANDBOX_TOKEN }}
         run: |
@@ -55,7 +54,7 @@ jobs:
           if docker manifest inspect "registry.fly.io/tulpar-sandbox:$SHA" >/dev/null 2>&1; then
             FLY_API_TOKEN="$FLY_SANDBOX_TOKEN" flyctl deploy --config fly.sandbox.toml --app tulpar-sandbox --image "registry.fly.io/tulpar-sandbox:$SHA"
           else
-            echo "::warning::No tested image for $SHA in the sandbox's registry; the sandbox keeps its image."
+            echo "::error::No tested image for $SHA in the sandbox's registry: the server would talk to an older sandbox."; exit 1
           fi
       - name: Release the tested image
         if: steps.ready.outputs.ok

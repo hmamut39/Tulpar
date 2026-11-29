@@ -23,9 +23,11 @@ kill_timeout = "300s"
   TULPAR_CANARY_DAYS = "7"
   # The self-check after each start (web/src/selfcheck.ts): Compose and Vaadin references on their private machines; no model.
   TULPAR_SELFCHECK = "1"
-  # Flutter's generated tests start their own Chrome, outside the network block: off here until they run on a
-  # machine of their own (they still run in CI and on developer machines).
-  TULPAR_FLUTTER_TESTS = "0"
+  # Every build, render and test runs on the sandbox machine (fly.sandbox.toml), with no secrets and no way out:
+  # never here, beside the keys and the accounts.
+  TULPAR_ADAPTER_RUNNER = "tcp://tulpar-sandbox.flycast:8090"
+  # With builds in the sandbox, an agent's own files can be verified again (web/src/hosted-mcp.ts).
+  TULPAR_HOSTED_VERIFY = "1"
 
 [http_service]
   internal_port = 8080
