@@ -46,7 +46,7 @@ Paste a Figma frame or a screenshot. Tulpar writes the component with your team'
 
 **Gallery (in order):**
 
-1. `figma-plugin/cover-1920x960.png` (frame to verified code).
+1. `figma-plugin/cover-1920x1080.png` (frame to verified code).
 2. A screenshot of a verified result on tulparsi.com: the checks list and the code.
 3. The benchmark page.
 4. The Figma plugin panel with a result.

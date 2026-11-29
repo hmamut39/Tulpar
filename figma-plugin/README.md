@@ -25,10 +25,13 @@ The plugin sends the selected frame to tulparsi.com: its picture (exported by Fi
 3. Import `figma-plugin/manifest.json` (as above), then **Plugins → Development → Manage plugins in development → Tulpar → Publish**.
 4. For the listing:
    - **Tagline:** Figma frames to verified code in your design system.
-   - **Description:** Select a frame and Tulpar writes it with your team's design system (React, Vue, Angular, Svelte, Web Components, Flutter, Blazor, Leptos, Jetpack Compose or Vaadin; Carbon, MUI, Chakra, Radix, shadcn/ui, PrimeNG, Element Plus, Shoelace, Material 3, or any design system on npm). It then builds, renders and checks the code against your frame before you see it: components, tokens, layout, text, pixels, tests and interaction states. Ask for changes in words, and they are checked again.
+   - **Description:** Select a frame and Tulpar writes it as a component in your team's design system: React, Vue, Angular, Svelte, Web Components, Flutter, Blazor (C#), Leptos (Rust), Jetpack Compose (Kotlin) or Vaadin (Java), with Carbon, MUI, Chakra, Radix, shadcn/ui, PrimeNG, Element Plus, Shoelace, Material 3, MudBlazor, Fluent UI, Thaw or Aura. Before you see the code, Tulpar builds it, renders it and checks it against your frame: components, tokens, layout, text, pixels, tests, interaction states, accessibility and safety. You can then ask for changes to that component in words, and they are checked again.
+
+     **Requires a Tulpar account** (sign in with GitHub at tulparsi.com). The plugin is free to install and includes a free trial with no card; after that, generations need Tulpar Pro, billed by Tulpar at tulparsi.com/pricing, not by Figma. Setup: press "Get a key on tulparsi.com", copy the key and paste it into the plugin. Privacy: tulparsi.com/privacy
    - **Network access:** tulparsi.com only. The plugin sends it the selected frame's picture (PNG) and its JSON data (layers, text, styles and the components it uses), the component name and chosen design system, language and styling, and any change requests the user types; each request carries the user's Tulpar account key. tulparsi.com generates the component, verifies it and returns the code. Nothing stays on disk after the run; the frame and the results are kept in memory for up to an hour, so changes can be asked for, then deleted.
    - **Icon:** `figma-plugin/icon-128.png`.
-   - **Cover:** `figma-plugin/cover-1920x960.png`.
-   - **Support contact:** tulparsi.com/about.
+   - **Cover:** `figma-plugin/cover-1920x1080.png` (made from `cover.html` with `node figma-plugin/render-cover.mjs`).
+   - **Support contact:** the support email on tulparsi.com/about.
+   - **Data security disclosure** (Figma's form): fill it in to match the network access text above.
 
 Figma reviews new plugins, which usually takes a few days.

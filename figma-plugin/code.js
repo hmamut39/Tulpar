@@ -45,9 +45,6 @@ figma.ui.onmessage = async (message) => {
     case "save-key":
       await figma.clientStorage.setAsync(KEY, String(message.key || ""));
       break;
-    case "save-server":
-      await figma.clientStorage.setAsync(SERVER, String(message.server || ""));
-      break;
     case "open":
       if (/^https:\/\/tulparsi\.com\//.test(message.url) || /^http:\/\/localhost:4173\//.test(message.url)) figma.openExternal(message.url);
       break;
@@ -71,7 +68,7 @@ figma.ui.onmessage = async (message) => {
         if (structure) message.node = structure;
         figma.ui.postMessage(message);
       } catch (err) {
-        figma.ui.postMessage({ type: "export-failed", error: `Figma could not export the layer: ${err && err.message ? err.message : err}` });
+        figma.ui.postMessage({ type: "export-failed", error: "Figma couldn't export this layer as a picture. Try selecting its frame, or a smaller section." });
       }
       break;
     }
