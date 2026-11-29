@@ -10,7 +10,7 @@
 //   stored, so the database cannot give a token away; signing in to an app again replaces it.
 
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -259,6 +259,12 @@ export class Accounts {
     this.#db
       .prepare("INSERT INTO daily_starts (day, kind, count) VALUES (?, ?, MAX(0, ?)) ON CONFLICT(day, kind) DO UPDATE SET count = MAX(0, count + ?)")
       .run(day, kind, count, count);
+  }
+
+  /** A consistent copy of the whole database at `file` (SQLite's VACUUM INTO), safe while the site runs. */
+  copyTo(file: string): void {
+    rmSync(file, { force: true });
+    this.#db.prepare("VACUUM INTO ?").run(file);
   }
 
   setting(key: string): string | undefined {

@@ -29,6 +29,10 @@ kill_timeout = "300s"
   TULPAR_CANARY_DAYS = "7"
   # The self-check after each start (web/src/selfcheck.ts): Compose and Vaadin references on their private machines; no model.
   TULPAR_SELFCHECK = "1"
+  # The nightly backup of the accounts database to Cloudflare R2 (web/src/backup.ts; restoring: docs/restore.md).
+  # The keys, which can write to this bucket only, are Fly secrets (TULPAR_BACKUP_ACCESS_KEY, _SECRET_KEY).
+  TULPAR_BACKUP_ENDPOINT = "https://6674e74ae7de788dd3d90a706e2d4fe3.r2.cloudflarestorage.com"
+  TULPAR_BACKUP_BUCKET = "tulpar-backups"
   # Every build, render and test runs on the sandbox machine (fly.sandbox.toml), with no secrets and no way out:
   # never here, beside the keys and the accounts.
   TULPAR_ADAPTER_RUNNER = "tcp://tulpar-sandbox.flycast:8090"
