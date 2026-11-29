@@ -31,7 +31,7 @@ import { loadProject, withAdapter } from "@tulpar/cli/project";
 import { loadDesign } from "@tulpar/cli/pipeline";
 import { Accounts, type Account, type StartKind } from "./accounts.ts";
 import { authFromEnv, clearSession, finishSignIn, sessionAccount, setSession, signInNext, startSignIn, type AuthConfig } from "./auth.ts";
-import { applyEvent, billingFromEnv, checkoutUrl, portalUrl, revenue, verifyWebhook, type BillingConfig, type Revenue } from "./billing.ts";
+import { applyEvent, billingFromEnv, checkoutUrl, portalUrl, revenue, syncCustomer, verifyWebhook, type BillingConfig, type Revenue } from "./billing.ts";
 import { addProject, type AddJob, type Framework } from "./custom-projects.ts";
 import { JobQueue, kitFileKey, type JobInput } from "./jobs.ts";
 import { hostedServer } from "./hosted-mcp.ts";
@@ -470,7 +470,14 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
         const raw = await readRaw(req);
         if (!verifyWebhook(raw, req.headers["stripe-signature"] as string | undefined, billing.webhookSecret)) return json(res, 400, { error: "Bad signature." });
         const event = JSON.parse(raw);
-        log(JSON.stringify({ event: "stripe", at: new Date().toISOString(), type: event.type, result: applyEvent(event, accounts) }));
+        let result = applyEvent(event, accounts);
+        // A subscription event says something changed; what the plan is now comes from Stripe itself, so a late or
+        // repeated event cannot undo a newer one. Should Stripe not answer, the event's own copy stands.
+        const customer = event.data?.object?.customer;
+        if (String(event.type).startsWith("customer.subscription.") && typeof customer === "string") {
+          result = await syncCustomer(customer, accounts, billing, options.fetch).catch((err: Error) => `${result} (Stripe not asked: ${err.message.slice(0, 120)})`);
+        }
+        log(JSON.stringify({ event: "stripe", at: new Date().toISOString(), type: event.type, result }));
         return json(res, 200, { received: true });
       }
 

@@ -51,8 +51,35 @@ async function customerFor(account: Account, accounts: Accounts, config: Billing
   return customer.id;
 }
 
+type Subscription = { status: string; current_period_start?: number; items: { data: { current_period_start?: number; price: { id: string } }[] } };
+const STANDING: Record<string, number> = { active: 3, trialing: 3, past_due: 2, unpaid: 2, incomplete: 1 };
+
+/**
+ * What Stripe says now about a customer's Tulpar Pro subscription: the best standing of them (active beats past due
+ * beats incomplete), or canceled when there is none. Events can arrive late or out of order (an "active" retried
+ * after a "deleted"); the plan follows this, never one event's copy.
+ */
+export async function currentSubscription(customer: string, config: BillingConfig, fetchImpl?: typeof fetch): Promise<{ status: string; periodStart?: number }> {
+  const list = await stripe<{ data: Subscription[] }>(config, "GET", "/subscriptions", { customer, status: "all", limit: 20 }, fetchImpl);
+  const tulpar = list.data.filter((s) => s.items.data.some((i) => i.price.id === config.priceId));
+  const best = tulpar.sort((a, b) => (STANDING[b.status] ?? 0) - (STANDING[a.status] ?? 0))[0];
+  if (!best || !(STANDING[best.status] ?? 0)) return { status: "canceled" };
+  return { status: best.status, periodStart: best.current_period_start ?? best.items.data[0]?.current_period_start };
+}
+
+/** Sets a customer's plan from what Stripe says now (see currentSubscription). */
+export async function syncCustomer(customer: string, accounts: Accounts, config: BillingConfig, fetchImpl?: typeof fetch): Promise<string> {
+  const now = await currentSubscription(customer, config, fetchImpl);
+  const account = accounts.applySubscription(customer, now.status, now.periodStart);
+  return account ? `${account.login}: ${now.status} (from Stripe)` : "unknown customer";
+}
+
 export async function checkoutUrl(account: Account, accounts: Accounts, config: BillingConfig, fetchImpl?: typeof fetch): Promise<string> {
   const customer = await customerFor(account, accounts, config, fetchImpl);
+  // Someone with a subscription already (one the webhook has not told us about yet, or a second tab) is sent to
+  // Billing, never to a second checkout and a second charge.
+  const existing = await currentSubscription(customer, config, fetchImpl);
+  if ((STANDING[existing.status] ?? 0) >= 2) return portalUrl(account, accounts, config, fetchImpl);
   const session = await stripe<{ url: string }>(
     config,
     "POST",
@@ -63,6 +90,9 @@ export async function checkoutUrl(account: Account, accounts: Accounts, config: 
       client_reference_id: account.id,
       line_items: [{ price: config.priceId, quantity: 1 }],
       allow_promotion_codes: true,
+      // Sales tax and VAT, where Stripe Tax is set up for the account (TULPAR_STRIPE_TAX=1): Stripe works out what is
+      // owed from the address it asks for, and business customers can give their tax id.
+      ...(process.env.TULPAR_STRIPE_TAX === "1" && { automatic_tax: { enabled: true }, customer_update: { address: "auto", name: "auto" }, tax_id_collection: { enabled: true } }),
       // Tulpar's own terms on Tulpar's checkout only: the Stripe account's public details are shared with another product.
       custom_text: { submit: { message: `By subscribing you agree to Tulpar's Terms (${config.origin}/terms), Privacy Policy (${config.origin}/privacy) and Refund Policy (${config.origin}/refunds). Cancel any time from Billing.` } },
       success_url: `${config.origin}/?upgraded=1`,

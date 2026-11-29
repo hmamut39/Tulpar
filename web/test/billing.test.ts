@@ -155,12 +155,15 @@ describe("web API with sign-in and payments", () => {
       if (url.endsWith("/customers")) return ok({ id: "cus_octo" });
       if (url.endsWith("/checkout/sessions")) return ok({ url: "https://checkout.stripe.com/c/pay/cs_test" });
       if (url.endsWith("/billing_portal/sessions")) return ok({ url: "https://billing.stripe.com/p/session/x" });
-      if (url.includes("/v1/subscriptions")) return ok({ data: url.includes("status=active") ? [{ status: "active", items: { data: [{ quantity: 1, price: { id: "price_pro", unit_amount: 2900, currency: "usd" } }] } }] : [] });
+      // The customer's subscriptions as Stripe has them now: active once the test has subscribed them.
+      const active = { status: "active", items: { data: [{ quantity: 1, current_period_start: Math.floor(Date.now() / 1000), price: { id: "price_pro", unit_amount: 2900, currency: "usd" } }] } };
+      if (url.includes("/v1/subscriptions")) return ok({ data: url.includes("status=active") || (url.includes("status=all") && stripeState.subscribed) ? [active] : [] });
       // Two paid invoices: one for Tulpar, one for another product on the same Stripe account.
       if (url.includes("/v1/invoices")) return ok({ data: [{ amount_paid: 2900, currency: "usd", lines: { data: [{ amount: 2900, pricing: { price_details: { price: "price_pro" } } }] } }, { amount_paid: 1500, currency: "usd", lines: { data: [{ amount: 1500, price: { id: "price_other" } }] } }] });
     }
     return new Response("{}", { status: 404 });
   }) as typeof fetch;
+  const stripeState = { subscribed: false };
   const never = { name: "never", complete: () => new Promise<never>(() => {}) } as unknown as ScriptedLlm;
   const auth = { clientId: "id", clientSecret: "secret", sessionSecret: "s3cret", origin: "http://localhost", secureCookies: false };
   const billing = { secretKey: "sk_test", priceId: "price_pro", webhookSecret: "whsec_srv", origin: "http://localhost" };
@@ -221,6 +224,7 @@ describe("web API with sign-in and payments", () => {
     expect((await post("/api/stripe/webhook", JSON.parse(event), { "stripe-signature": "t=1,v1=forged" })).status).toBe(400);
     const t = Math.floor(Date.now() / 1000);
     const signature = `t=${t},v1=${createHmac("sha256", "whsec_srv").update(`${t}.${event}`).digest("hex")}`;
+    stripeState.subscribed = true;
     const ok = await fetch(`${server.url}/api/stripe/webhook`, { method: "POST", headers: { "stripe-signature": signature, "content-type": "application/json" }, body: event });
     expect(ok.status).toBe(200);
     const me = await (await fetch(`${server.url}/api/me`, { headers: { cookie } })).json();
@@ -252,6 +256,24 @@ describe("web API with sign-in and payments", () => {
     const [name, value] = cookie.split("=");
     const tampered = `${name}=${value!.replace(/^./, (c) => (c === "e" ? "f" : "e"))}`;
     expect((await (await fetch(`${server.url}/api/me`, { headers: { cookie: tampered } })).json()).signedIn).toBe(false);
+  });
+
+  it("follows what Stripe says now, so a late event cannot undo a newer one", async () => {
+    // The subscription has ended in Stripe; an "active" event for it arrives late (a retry, or out of order).
+    stripeState.subscribed = false;
+    const event = JSON.stringify({ id: "evt_late", type: "customer.subscription.updated", data: { object: { customer: "cus_octo", status: "active", items: { data: [{ current_period_start: Math.floor(Date.now() / 1000) }] } } } });
+    const t = Math.floor(Date.now() / 1000);
+    const signature = `t=${t},v1=${createHmac("sha256", "whsec_srv").update(`${t}.${event}`).digest("hex")}`;
+    expect((await fetch(`${server.url}/api/stripe/webhook`, { method: "POST", headers: { "stripe-signature": signature, "content-type": "application/json" }, body: event })).status).toBe(200);
+    const me = await (await fetch(`${server.url}/api/me`, { headers: { cookie } })).json();
+    expect(me.allowance.plan).toBe("trial");
+    expect(stripeCalls.some((c) => c.startsWith("GET /v1/subscriptions"))).toBe(true);
+    // Subscribed again, as the tests after this one expect.
+    stripeState.subscribed = true;
+    const again = JSON.stringify({ id: "evt_again", type: "customer.subscription.created", data: { object: { customer: "cus_octo", status: "active" } } });
+    const t2 = Math.floor(Date.now() / 1000);
+    await fetch(`${server.url}/api/stripe/webhook`, { method: "POST", headers: { "stripe-signature": `t=${t2},v1=${createHmac("sha256", "whsec_srv").update(`${t2}.${again}`).digest("hex")}`, "content-type": "application/json" }, body: again });
+    expect((await (await fetch(`${server.url}/api/me`, { headers: { cookie } })).json()).allowance.plan).toBe("pro");
   });
 
   it("returns to the page that asked for the sign-in, but only to a page on this site", async () => {
