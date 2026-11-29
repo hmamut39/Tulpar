@@ -6,7 +6,8 @@
 //   getComputedStyle cannot tell those apart.
 
 import { platform, release } from "node:os";
-import { pathToFileURL } from "node:url";
+import { dirname, join, parse, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium, type Browser, type CDPSession, type Page } from "playwright";
 import type { RenderParams, RenderResult, RenderedElement, StyleFact } from "@tulpar/core";
 import { classify } from "./css.ts";
@@ -36,11 +37,27 @@ export async function render(params: RenderParams, config: RenderConfig, prefix:
   const warnings: string[] = [];
   try {
     const blocked = new Set<string>();
+    // Readable files: the project's own folder, and the package folders (node_modules) above it, where workspaces keep
+    // shared packages such as fonts. Never the server's data, caches or anything else on disk.
+    const projectRoot = resolve(params.root).toLowerCase();
+    const readable = [projectRoot];
+    for (let d = dirname(projectRoot); d !== dirname(d); d = dirname(d)) readable.push(join(d, "node_modules"));
+    readable.push(join(dirname(projectRoot) === projectRoot ? projectRoot : parse(projectRoot).root, "node_modules"));
+    const insideProject = (url: string) => {
+      try {
+        const path = resolve(fileURLToPath(url)).toLowerCase();
+        return readable.some((r) => path === r || path.startsWith(r + sep));
+      } catch {
+        return false;
+      }
+    };
     // A page that cannot load from a file (WebAssembly) is served on localhost by its adapter: only that origin is open.
     const served = /^http:\/\/127\.0\.0\.1:\d+\//.exec(params.artifact)?.[0];
     await context.route("**/*", (route) => {
       const url = route.request().url();
-      if (url.startsWith("file:") || url.startsWith("data:") || (served && url.startsWith(served))) return route.continue();
+      // Files only from the project (its build, its packages): never the server's own data or anything else on disk.
+      if (url.startsWith("file:") && insideProject(url)) return route.continue();
+      if (url.startsWith("data:") || (served && url.startsWith(served))) return route.continue();
       blocked.add(new URL(url).host);
       return route.abort();
     });
@@ -101,6 +118,8 @@ export async function render(params: RenderParams, config: RenderConfig, prefix:
       const visible = (el: Element) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
       // What is drawn inside an element: its text, and descendants that paint a background, a border,
       // an image or a form control. A block-level host can be wider than what it draws (a checkbox and its label).
+      // Fields measured from their wrapper (see fieldOf): their labels are theirs, not their container's text.
+      const fields = new Set<Element>();
       const drawn = (host: Element, self: Element = host) => {
         const text: string[] = [];
         // Text present in the DOM but not drawn (screen-reader-only, fully transparent): innerText still has it.
@@ -173,7 +192,7 @@ export async function render(params: RenderParams, config: RenderConfig, prefix:
             if (value && own) text.push(value);
             return;
           }
-          const tagged = n !== host && n !== self && n instanceof HTMLElement && !!n.dataset.figmaId;
+          const tagged = n !== host && n !== self && ((n instanceof HTMLElement && !!n.dataset.figmaId) || fields.has(n));
           for (const c of childrenOf(n)) visit(c, own && !tagged);
         };
         visit(host);
@@ -182,9 +201,19 @@ export async function render(params: RenderParams, config: RenderConfig, prefix:
       // A form field's component can hand the id to its input (Carbon's TextInput and Checkbox pass extra props to the
       // <input>, not the field): the design's field is the label and the input together, so it is measured from the
       // nearest element holding both and no other tagged element. A checkbox's input is often hidden; its label draws.
+      // Fluent UI's fields are custom elements (<fluent-text-input>) whose label is a sibling in a <fluent-field>, tied
+      // by for= and aria-labelledby: the labels are found by any of those, and only ones outside the element count.
+      const labelsOf = (el: HTMLElement): Element[] => {
+        const found = new Set<Element>([...((el as HTMLInputElement).labels ?? [])]);
+        if (el.id) for (const l of document.querySelectorAll(`label[for="${CSS.escape(el.id)}"]`)) found.add(l);
+        for (const id of (el.getAttribute("aria-labelledby") ?? "").split(/\s+/).filter(Boolean)) {
+          const l = document.getElementById(id);
+          if (l) found.add(l);
+        }
+        return [...found].filter((l) => !el.contains(l) && !!(l.textContent ?? "").trim());
+      };
       const fieldOf = (el: HTMLElement): HTMLElement => {
-        if (!/^(input|textarea|select)$/.test(el.localName)) return el;
-        const labels = [...((el as HTMLInputElement).labels ?? [])];
+        const labels = labelsOf(el);
         if (!labels.length) return el;
         for (let a = el.parentElement; a && a.id !== frameId && !a.dataset.figmaId; a = a.parentElement) {
           if (a.querySelectorAll("[data-figma-id]").length > 1) return el;
@@ -192,7 +221,12 @@ export async function render(params: RenderParams, config: RenderConfig, prefix:
         }
         return el;
       };
-      return [...document.querySelectorAll<HTMLElement>("[data-figma-id]")].map((tag) => {
+      const tags = [...document.querySelectorAll<HTMLElement>("[data-figma-id]")];
+      for (const tag of tags) {
+        const f = fieldOf(tag);
+        if (f !== tag) fields.add(f);
+      }
+      return tags.map((tag) => {
         const el = fieldOf(tag);
         const r = el.getBoundingClientRect();
         // Light-DOM text first; a component that draws its text in its shadow root (a label or

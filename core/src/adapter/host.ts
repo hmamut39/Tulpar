@@ -4,6 +4,14 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import { PROTOCOL_VERSION, type AdapterManifest, type Methods, type MethodName, type Response } from "./protocol.ts";
 
+/** Names of variables that hold credentials: API keys, tokens, secrets, passwords, access codes. */
+const SECRET = /(SECRET|TOKEN|PASSWORD|PASSWD|API_?KEY|_KEY$|_PAT$|ACCESS_CODE|CREDENTIAL|STRIPE|OPENAI|DATABASE_URL)/i;
+
+/** The environment with every credential removed. */
+export function withoutSecrets(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([k]) => !SECRET.test(k)));
+}
+
 export class AdapterError extends Error {
   readonly code: number;
 
@@ -36,7 +44,9 @@ export class AdapterHost {
 
   /** Start an adapter executable and perform the initialize handshake. */
   static async start(command: string, args: string[], cwd?: string): Promise<AdapterHost> {
-    const proc = spawn(command, args, { cwd, stdio: ["pipe", "pipe", "pipe"] });
+    // Adapters build and run code the server did not write: they get the environment without its secrets, and
+    // so does every tool they start (npm, Vite, dotnet, cargo, flutter), which inherit theirs.
+    const proc = spawn(command, args, { cwd, stdio: ["pipe", "pipe", "pipe"], env: withoutSecrets(process.env) });
     const host = new AdapterHost(proc);
     host.manifest = await host.call("initialize", { protocolVersion: PROTOCOL_VERSION });
     if (host.manifest.protocolVersion !== PROTOCOL_VERSION) {

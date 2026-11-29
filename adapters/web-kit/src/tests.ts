@@ -78,6 +78,8 @@ export default defineConfig({
   cacheDir: ${JSON.stringify(cacheDir.split(sep).join("/"))},
   ${o.plugins ? `plugins: ${o.plugins},` : ""}
   resolve: { alias: ${JSON.stringify({ ...aliases, ...projectAliases })}, dedupe: ["react", "react-dom"] },
+  // The test server serves the project's files, never the server's own: its data, databases, caches and secrets.
+  server: { fs: { deny: [".env", ".env.*", "*.{crt,pem,key}", "**/.git/**", "**/*.db", "**/*.db-*", "**/*.sqlite*", "**/data/**", "**/out/**", "**/.cache/**", "/proc/**", "/etc/**"] } },
   // Modules supplied from Tulpar's copies live outside the project, where Vite's start-up scan does not
   // look: found mid-run, they would be optimized late and the page reloaded with a second React.
   ${Object.keys(aliases).length || o.optimize?.length ? `optimizeDeps: { include: ${JSON.stringify([...Object.keys(aliases), ...(o.optimize ?? [])])} },` : ""}
@@ -89,8 +91,9 @@ export default defineConfig({
     browser: {
       enabled: true,
       headless: true,
-      // Nothing but the local test server resolves: generated tests cannot reach the network.
-      provider: playwright({ launchOptions: { args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"] } }),
+      // Nothing but the local test server is reachable: names do not resolve, and everything else, raw IP addresses
+      // included, goes to a proxy that is not there (loopback is never proxied). WebRTC may not go around it.
+      provider: playwright({ launchOptions: { args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1", "--proxy-server=http://127.0.0.1:9", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"] } }),
       instances: [{ browser: "chromium" }],
       // A failure screenshot is a picture of someone's generated component, written outside the
       // job's folders and kept after it: none are taken.

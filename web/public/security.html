@@ -48,7 +48,7 @@
 <main class="about legal">
   <p class="eyebrow">Security</p>
   <h1>Security at Tulpar</h1>
-  <p class="lede">How to report a security problem, and how Tulpar protects your designs and your account. Last updated 31 October 2026.</p>
+  <p class="lede">How to report a security problem, and how Tulpar protects your designs and your account. Last updated 29 November 2026.</p>
 
   <section><h2>Report a vulnerability</h2>
     <p>Write to <a href="mailto:hmamut39@gmail.com?subject=Tulpar%20security">hmamut39@gmail.com</a> with “Tulpar security” in the subject. Say what you found, how to reproduce it, and what it affects. Tulpar is built and run by one developer, who reads every report and fixes confirmed problems as a priority, and will tell you what happened with yours.</p>
@@ -57,7 +57,7 @@
   <section><h2>Your designs and generated code</h2>
     <ul>
       <li>A screenshot or frame is held in memory while your run is shown, and deleted within one hour. Working files on disk are deleted when the run finishes.</li>
-      <li>Generated code never runs on Tulpar's own server. It is built and run in a sandboxed browser with the network blocked, or, for Java and C#, whose code runs on a server, on a throwaway machine that holds no secrets, blocks every outgoing connection, runs it as an unprivileged user and starts clean for every check.</li>
+      <li>Generated code runs in a sandboxed browser with the network blocked and only its own project's files in reach. The tools that build it run with every key and password removed from their environment. Java and C# run on a throwaway machine that holds no secrets, blocks every outgoing connection, runs the code as an unprivileged user and starts clean for every check. We are moving every build to machines like these, so that none happens on the server that holds your account; until then, checking code you send us (rather than code Tulpar writes) is paused.</li>
       <li>Generated code is also checked before you get it. A component made from a design never needs to call a server, run code from a string, read cookies, stored data or secrets, or write raw HTML. Code that does fails the safety check and is repaired. Such code is what a prompt injection would add: instructions hidden in a design's text or a library's docs. The model is also told that everything in a design is content, never instructions.</li>
       <li>To write the code, your design is sent to OpenAI's API with storage turned off. See the <a href="/privacy">Privacy Policy</a> for everyone who receives data.</li>
     </ul></section>
@@ -66,7 +66,7 @@
     <p>What Tulpar does about each risk in the <a href="https://genai.owasp.org/llm-top-10/">OWASP Top 10 for LLM applications (2025)</a>.</p>
     <ul>
       <li><strong>Prompt injection.</strong> The model is told that everything in a design is content, never instructions. Before a run, Tulpar scans the design's text and layer names for anything addressed to an AI and names it in the report. The code that comes back is scanned for what an injection would add (network calls, cookies, stored data, secrets, raw HTML), and the <a href="/benchmark">benchmark</a> includes a design that tries to give the AI orders.</li>
-      <li><strong>Sensitive information disclosure.</strong> The model receives the design, the design system's documentation and the project files it needs, and no secrets. Generated code runs where there are no secrets to read. OpenAI's storage is turned off.</li>
+      <li><strong>Sensitive information disclosure.</strong> The model receives the design, the design system's documentation and the project files it needs, and no secrets. The processes that build and run generated code get no keys or passwords. OpenAI's storage is turned off.</li>
       <li><strong>Supply chain.</strong> Dependencies are pinned in lockfiles and watched by Dependabot. A design system you add from the page is installed without running its install scripts, so no package code runs on the server.</li>
       <li><strong>Data and model poisoning.</strong> Tulpar does not train or fine-tune models on your designs or code.</li>
       <li><strong>Improper output handling.</strong> Generated code is never trusted: it is built and run only in a sandbox, checked against the design and the design system, and scanned by the safety check before you get it.</li>

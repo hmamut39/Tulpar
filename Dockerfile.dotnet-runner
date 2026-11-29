@@ -26,11 +26,13 @@ COPY deploy/dotnet-runner.ts deploy/dotnet-runner.ts
 COPY adapters/blazor/src/tests.ts adapters/blazor/src/tests.ts
 COPY examples/blazor-mud/tulpar.json examples/blazor-mud/tulpar.json
 COPY examples/blazor-mud/BlazorMud.csproj examples/blazor-mud/BlazorMud.csproj
+COPY examples/blazor-fluent/tulpar.json examples/blazor-fluent/tulpar.json
+COPY examples/blazor-fluent/BlazorFluent.csproj examples/blazor-fluent/BlazorFluent.csproj
 
-# The test project, restored and built once with network: a check compiles only the component and its test, offline.
+# A test project per design system, restored and built once with network: a check compiles only the component and
+# its test, offline.
 RUN node deploy/dotnet-runner.ts --prepare /work \
- && cd /work && /opt/dotnet/dotnet restore -v q && /opt/dotnet/dotnet test --no-restore -v q \
- && rm -rf /work/results \
+ && for p in /work/*/; do (cd "$p" && /opt/dotnet/dotnet restore -v q && /opt/dotnet/dotnet test --no-restore -v q && rm -rf results) || exit 1; done \
  && chown -R runner:runner /work && chmod -R a+rX /opt/nuget /opt/dotnet
 
 EXPOSE 8080

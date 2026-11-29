@@ -37,7 +37,9 @@ serve({
       runtimeStyleProvenance: false,
       staticProvenance: true,
       // flutter test --platform chrome does not connect back to its runner on Windows.
-      tests: sdkFound && process.platform !== "win32",
+      // Off where TULPAR_FLUTTER_TESTS=0 (the server, until they run on a machine of their own): flutter test starts its
+      // own Chrome, which the network block of the other test runners does not reach.
+      tests: sdkFound && process.platform !== "win32" && process.env.TULPAR_FLUTTER_TESTS !== "0",
       forceStates: sdkFound ? ["hover", "pressed", "focus"] : [],
       themes: false,
       format: sdkFound,

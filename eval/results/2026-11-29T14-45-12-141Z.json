@@ -1,0 +1,32 @@
+{
+  "at": "2026-11-29T14:45:12.141Z",
+  "model": "openai:gpt-6-astra",
+  "source": "live site (tulparsi.com): the sign-in card screenshot as the page sends it",
+  "results": [
+    {
+      "id": "actions-carbon-react-signin",
+      "status": "verified",
+      "attempts": 2,
+      "inputTokens": 14408,
+      "outputTokens": 6023,
+      "seconds": 654,
+      "checks": {
+        "build": true,
+        "render": true,
+        "components": true,
+        "colors": true,
+        "type": true,
+        "spacing": true,
+        "layout": true,
+        "text": true,
+        "typeface": true,
+        "tests": true,
+        "visual": true,
+        "states": true,
+        "safety": true,
+        "reusable": true,
+        "accessible": true
+      }
+    }
+  ]
+}

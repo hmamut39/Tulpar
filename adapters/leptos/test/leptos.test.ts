@@ -64,6 +64,12 @@ describe("what a generated component may not do", () => {
     [`unsafe { x() }`],
     [`extern "C" { fn x(); }`],
     [`macro_rules! m { () => {} }`],
+    // A "//" inside a string is not a comment: what follows on the line is code.
+    [`let _ = "a//"; let s = include_str!("/proc/1/environ");`],
+    [`let _ = r#"x//"#; let s = env!("OPENAI_API_KEY");`],
+    // A macro renamed on import, to be called by another name.
+    [`use std::include_str as f;`],
+    [`use std::{env as e};`],
   ])("refuses %s", (code) => {
     expect(forbidden(code)).toBeTruthy();
   });

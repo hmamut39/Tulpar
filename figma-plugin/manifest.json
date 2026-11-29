@@ -4,12 +4,21 @@
   "api": "1.0.0",
   "main": "code.js",
   "ui": "ui.html",
-  "editorType": ["figma", "dev"],
-  "capabilities": ["inspect"],
+  "editorType": [
+    "figma",
+    "dev"
+  ],
+  "capabilities": [
+    "inspect"
+  ],
   "documentAccess": "dynamic-page",
   "networkAccess": {
-    "allowedDomains": ["https://tulparsi.com"],
-    "devAllowedDomains": ["http://localhost:4173"],
-    "reasoning": "Sends a picture of the selected frame to tulparsi.com, which generates the component with your design system, verifies it, and sends the code back."
+    "allowedDomains": [
+      "https://tulparsi.com"
+    ],
+    "devAllowedDomains": [
+      "http://localhost:4173"
+    ],
+    "reasoning": "Sends the selected frame to tulparsi.com: its picture (PNG) and its JSON data (layers, text, styles and the components it uses), with the component name and chosen design system, and any change requests you type. tulparsi.com generates the component, verifies it and sends the code back. Requests carry your Tulpar account key. Nothing stays on disk after the run; the frame and the results are kept in memory for up to an hour, so changes can be asked for, then deleted."
   }
 }

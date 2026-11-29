@@ -28,6 +28,8 @@ describe("hosted MCP server", { timeout: 240_000 }, () => {
   let key = "";
 
   beforeAll(async () => {
+    // Hosted verification is off unless turned on (it runs the caller's files); these tests turn it on.
+    process.env.TULPAR_HOSTED_VERIFY = "1";
     server = await startServer({ repoRoot: repo, llm: () => model, auth, accounts, runsPerHour: 100, log: () => {}, rerank: false }, 0);
     const me = accounts.signIn({ githubId: 7, login: "agent-owner" });
     key = accounts.createToken(me.id, "mcp");
@@ -111,6 +113,17 @@ describe("hosted MCP server", { timeout: 240_000 }, () => {
     // The clean copy, as a team ships it.
     const clean = (await client.callTool({ name: "tulpar_result", arguments: { jobId, withoutFigmaIds: true } })).structuredContent as typeof r;
     expect(clean.files!.find((f) => f.path === "OrderCard.tsx")!.content).not.toContain("data-figma-id");
+  });
+
+  it("pauses verification unless it is turned on, since it builds and runs the caller's files", async () => {
+    delete process.env.TULPAR_HOSTED_VERIFY;
+    try {
+      const r = (await client.callTool({ name: "tulpar_verify", arguments: { project: "carbon-react", files: [{ path: "A.tsx", content: "export default () => null;" }], entry: "A.tsx", figmaNode: {} } })) as { isError?: boolean; content: { text: string }[] };
+      expect(r.isError).toBe(true);
+      expect(r.content[0]!.text).toMatch(/paused/);
+    } finally {
+      process.env.TULPAR_HOSTED_VERIFY = "1";
+    }
   });
 
   it("refuses a path that leaves the component's folder", async () => {

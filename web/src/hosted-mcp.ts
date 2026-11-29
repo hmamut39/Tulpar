@@ -155,6 +155,9 @@ export function hostedServer(o: HostedOptions): McpServer {
       outputSchema: z.object({ verdict: z.enum(["pass", "fail", "incomplete"]), checks: checksShape, findings: findingsShape, notes: z.array(z.string()) }),
     },
     async (args) => {
+      // Paused until verification runs on machines that hold no secrets: it builds and runs the caller's own files,
+      // and today that happens on the main server. TULPAR_HOSTED_VERIFY=1 turns it back on.
+      if (process.env.TULPAR_HOSTED_VERIFY !== "1") return refuse("Hosted verification is paused while it moves to an isolated sandbox. tulpar_check works now; tulpar_generate verifies what it writes.");
       const p = project(args.project);
       if (!p) return unknown(args.project);
       if (!args.files.some((f) => f.path === args.entry)) return refuse(`The entry "${args.entry}" is not one of the files sent.`);

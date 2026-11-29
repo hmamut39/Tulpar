@@ -25,8 +25,12 @@ export async function auditA11y(page: Page, frameId: string): Promise<A11yViolat
       helpUrl: v.helpUrl,
       nodes: v.nodes.slice(0, 5).map((n) => {
         // A target through a shadow root is an array of selectors: the design system's own markup.
-        const inLibrary = n.target.some((t) => Array.isArray(t));
         const host = typeof n.target[0] === "string" ? document.querySelector(n.target[0]) : document.querySelector((n.target[0] as string[])[0]!);
+        // A form-associated custom element (Fluent UI's <fluent-checkbox>) takes its role from its own script
+        // (ElementInternals), which axe cannot read: its ARIA attributes look prohibited on a role-less element. The
+        // design system writes those attributes; the role makes them right.
+        const ownRole = !!host && host.localName.includes("-") && /^aria-(prohibited-attr|allowed-attr)$/.test(v.id) && !host.hasAttribute("role") && !!(customElements.get(host.localName) as unknown as { formAssociated?: boolean } | undefined)?.formAssociated;
+        const inLibrary = n.target.some((t) => Array.isArray(t)) || ownRole;
         const figmaId = host?.closest("[data-figma-id]")?.getAttribute("data-figma-id") ?? undefined;
         return { target: n.target.flat().join(" >>> "), html: n.html.slice(0, 160), inLibrary, ...(figmaId && { figmaId }) };
       }),

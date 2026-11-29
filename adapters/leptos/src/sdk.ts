@@ -58,6 +58,8 @@ export function tool(name: "cargo" | "wasm-bindgen", args: string[], cwd: string
  */
 const FORBIDDEN: [RegExp, string][] = [
   [/\b(include|include_str|include_bytes|env|option_env)\s*!/, "reading files or the environment while compiling"],
+  // Renamed on import (use std::include_str as f;), they would be called as f!(…), which the rule above cannot see.
+  [/\buse\b[^;]*\b(include|include_str|include_bytes|env|option_env)\b/, "reading files or the environment while compiling"],
   [/#\s*\[\s*path\b/, "loading a module from another path"],
   [/#\s*!?\s*\[\s*(link|no_mangle|export_name)\b/, "linking outside the component"],
   [/\bextern\s+(crate|"C")/, "external code"],
@@ -68,6 +70,53 @@ const FORBIDDEN: [RegExp, string][] = [
 ];
 
 export function forbidden(source: string): string | undefined {
-  const code = source.replace(/\/\/[^\n]*/g, "");
-  return FORBIDDEN.find(([re]) => re.test(code))?.[1];
+  return FORBIDDEN.find(([re]) => re.test(withoutComments(source)))?.[1];
+}
+
+/**
+ * The source without its comments, read as Rust reads it: a "//" or "/*" inside a string is text, not a comment.
+ * (Cutting from any "//" to the line's end let `let _ = "a//"; include_str!(…)` hide real code.) Strings, raw strings
+ * (r"…", r#"…"#) and their escapes are kept as they are; only comments go.
+ */
+export function withoutComments(source: string): string {
+  let out = "";
+  let i = 0;
+  while (i < source.length) {
+    const c = source[i]!;
+    const next = source[i + 1];
+    if (c === "/" && next === "/") {
+      while (i < source.length && source[i] !== "\n") i++;
+      continue;
+    }
+    if (c === "/" && next === "*") {
+      let depth = 1;
+      i += 2;
+      while (i < source.length && depth) {
+        if (source[i] === "/" && source[i + 1] === "*") (depth++, (i += 2));
+        else if (source[i] === "*" && source[i + 1] === "/") (depth--, (i += 2));
+        else i++;
+      }
+      out += " ";
+      continue;
+    }
+    const raw = /^r(#*)"/.exec(source.slice(i, i + 40));
+    if (raw && !/[\w]/.test(source[i - 1] ?? "")) {
+      const end = `"${raw[1]}`;
+      const close = source.indexOf(end, i + raw[0].length);
+      const stop = close < 0 ? source.length : close + end.length;
+      out += source.slice(i, stop);
+      i = stop;
+      continue;
+    }
+    if (c === '"') {
+      let j = i + 1;
+      while (j < source.length && source[j] !== '"') j += source[j] === "\\" ? 2 : 1;
+      out += source.slice(i, j + 1);
+      i = j + 1;
+      continue;
+    }
+    out += c;
+    i++;
+  }
+  return out;
 }

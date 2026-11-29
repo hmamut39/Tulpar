@@ -87,7 +87,7 @@ serve({
     const file = join(params.root, params.entry);
     const sources = sourcesBeside(dirname(file), basename(file));
     try {
-      const res = await fetch(`${runner}/test`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sources }), signal: AbortSignal.timeout(420_000) });
+      const res = await fetch(`${runner}/test`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ project: basename(params.root), sources }), signal: AbortSignal.timeout(420_000) });
       return (await res.json()) as TestRunResult;
     } catch (err) {
       return { status: "failed", reason: `The .NET runner did not answer: ${(err as Error).message}` };
