@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { TokenSet } from "../src/code-model.ts";
 import type { Box, DesignNode } from "../src/model.ts";
 import type { RenderedElement } from "../src/verify/types.ts";
-import { layoutCause, spacingTokens, typeTokens } from "../src/verify/layout-cause.ts";
+import { layoutCause, sizeCause, spacingTokens, typeTokens } from "../src/verify/layout-cause.ts";
 
 const box = (x: number, y: number, width: number, height: number): Box => ({ x, y, width, height });
 const text = (id: string, b: Box) => ({ id, name: id, kind: "text", visible: true, box: b, style: {}, fills: [] }) as unknown as DesignNode;
@@ -94,5 +94,26 @@ describe("why an element is out of place", () => {
   it("finds spacing tokens of a value, never another kind", () => {
     expect(spacingTokens(16, tokens)).toEqual(["var(--chakra-spacing-4)"]);
     expect(spacingTokens(12, tokens)).toEqual([]);
+  });
+});
+
+describe("why an element is of the wrong width", () => {
+  // A sign-in card: 24px padding, a full-width button, and a checkbox only as wide as its label.
+  const form = frame("form", box(0, 0, 360, 200), [text("button", box(24, 140, 312, 40)), text("check", box(24, 100, 117, 18))], { axis: "vertical", gap: 16, padding: 24 });
+
+  it("says a button that fills its container in the design must stretch", () => {
+    const r = rendered({ form: box(0, 0, 360, 200), button: box(24, 140, 123, 40), check: box(24, 100, 117, 18) });
+    expect(sizeCause(kids(form)[0]!, form, r, 3)).toBe('in the design it fills the width of "form" (312px), in the render it is only 123px, as wide as its content: make it stretch to the full width (width: 100%, or the component\'s own full-width option)');
+  });
+
+  it("says a control as wide as its content must not stretch", () => {
+    const r = rendered({ form: box(0, 0, 360, 200), button: box(24, 140, 312, 40), check: box(24, 100, 312, 18) });
+    expect(sizeCause(kids(form)[1]!, form, r, 3)).toContain("in the design it is only as wide as its content (117px), in the render it stretches across \"form\" (312px)");
+  });
+
+  it("says nothing when the width is right, or wrong for another reason", () => {
+    const r = rendered({ form: box(0, 0, 360, 200), button: box(24, 140, 312, 40), check: box(24, 100, 160, 18) });
+    expect(sizeCause(kids(form)[0]!, form, r, 3)).toBeUndefined();
+    expect(sizeCause(kids(form)[1]!, form, r, 3)).toBeUndefined();
   });
 });

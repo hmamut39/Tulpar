@@ -148,3 +148,27 @@ export function layoutCause(node: DesignNode, root: DesignNode, rendered: Map<st
   }
   return undefined;
 }
+
+/**
+ * Why an element is of the wrong width: in the design it fills its container's width (a form's full-width button, a
+ * field spanning a card) and in code it is only as wide as its content, or the other way round. A component that
+ * sizes itself to its content (Carbon's Button, Material's) must be told to stretch.
+ */
+export function sizeCause(node: DesignNode, root: DesignNode, rendered: Map<string, RenderedElement>, tolerance: number): string | undefined {
+  const parent = parents(root).get(node.id);
+  const el = rendered.get(node.id);
+  if (!parent || !el || !node.box || !parent.box) return undefined;
+  const got = el.drawnBox?.width ?? el.box.width;
+  if (Math.abs(got - node.box.width) <= tolerance) return undefined;
+  const stack = "stack" in parent ? parent.stack : undefined;
+  // The width inside the container's padding: auto layout says; for layers placed by hand, the widest sibling's span.
+  const inner = stack ? parent.box.width - stack.padding.left - stack.padding.right : parent.box.width - 2 * (node.box.x - parent.box.x);
+  const fills = inner > 0 && Math.abs(node.box.width - inner) <= Math.max(2, inner * 0.02) && node.box.width > parent.box.width * 0.5;
+  if (fills && got < node.box.width) {
+    return `in the design it fills the width of "${parent.name}" (${round(node.box.width)}px), in the render it is only ${round(got)}px, as wide as its content: make it stretch to the full width (width: 100%, or the component's own full-width option)`;
+  }
+  if (!fills && got > node.box.width && Math.abs(got - inner) <= Math.max(2, inner * 0.02)) {
+    return `in the design it is only as wide as its content (${round(node.box.width)}px), in the render it stretches across "${parent.name}" (${round(got)}px): keep it at its content's width (align-self: flex-start, or inline)`;
+  }
+  return undefined;
+}

@@ -26,7 +26,7 @@ import { compareImages, type VisualComparison } from "./visual.ts";
 import { accentProp, familyOf, nearestColorToken } from "../generate/accent.ts";
 import { isPlaceholder } from "../generate/page.ts";
 import { designFit, fitNote } from "./fit.ts";
-import { layoutCause, typeTokens } from "./layout-cause.ts";
+import { layoutCause, sizeCause, typeTokens } from "./layout-cause.ts";
 import { injectionNote, scanDesign } from "./injection.ts";
 import { contentTexts, hardCodedContent } from "./reusable.ts";
 import { scanSafety, type SourceFile } from "./safety.ts";
@@ -234,9 +234,10 @@ export function verify(input: VerifyInput): VerifyReport {
         const style = s?.fontSize && diffs.some((d) => d.startsWith("width") || d.startsWith("height")) ? ` — the design's text is ${s.fontSize}px${s.fontWeight ? `, weight ${s.fontWeight}` : ""}${s.lineHeight ? `, line height ${round(s.lineHeight)}px` : ""}: use the type style of that size and line height${typeTokens(s, input.tokens)}` : "";
         // Out of place along its parent's layout: what is before it (a gap, a padding, a sibling) says why.
         // Each axis the check found it off along, with that axis's tolerance.
+        // Of the wrong width: it fills its container in the design and hugs its content in code, or the reverse.
         const cause = style
           ? undefined
-          : [...new Set((["x", "y"] as const).filter((a) => diffs.some((d) => d.startsWith(`${a} `))).flatMap((a) => layoutCause(e.node, root, byId, input.tokens, a === "y" ? ht : t, a) ?? []))].join("; and ") || undefined;
+          : [...new Set([...(["x", "y"] as const).filter((a) => diffs.some((d) => d.startsWith(`${a} `))).flatMap((a) => layoutCause(e.node, root, byId, input.tokens, a === "y" ? ht : t, a) ?? []), ...(diffs.some((d) => d.startsWith("width")) ? [sizeCause(e.node, root, byId, wt) ?? []].flat() : [])])].join("; and ") || undefined;
         details.push(`✗ ${e.node.name} (${e.node.id}): ${diffs.join(", ")} (tolerance ±${t}${wt !== t ? `, width ±${round(wt)}` : ""}${ht !== t ? `, up and down ±${round(ht)}` : ""})${style}${cause ? ` — ${cause}` : ""}`);
       }
       else within++;
