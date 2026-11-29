@@ -18,7 +18,11 @@ kill_timeout = "300s"
   PORT = "8080"
   TULPAR_TRUST_PROXY = "1"
   TULPAR_RUNS_PER_HOUR = "10"
-  TULPAR_RUNS_PER_DAY = "100"
+  # Daily caps on generations, kept in the accounts database (web/src/server.ts dailyRefusal): all of them, and the
+  # free share (trials, invite codes), so free use never takes Pro's room. Set low until the cost per generation is
+  # measured; the owner's dashboard can also pause generation at once.
+  TULPAR_RUNS_PER_DAY = "40"
+  TULPAR_TRIAL_RUNS_PER_DAY = "15"
   # The weekly drift check (web/src/canary.ts): the model on our own card, three projects, about $3 a run.
   TULPAR_CANARY_DAYS = "7"
   # The self-check after each start (web/src/selfcheck.ts): Compose and Vaadin references on their private machines; no model.

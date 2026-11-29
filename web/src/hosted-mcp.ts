@@ -166,6 +166,8 @@ export function hostedServer(o: HostedOptions): McpServer {
       const node = args.figmaNode as { document?: { id?: string } } | undefined;
       const frame = ref?.nodeId ?? node?.document?.id;
       if (!frame) return refuse("Give the Figma frame: figmaUrl (a link with node-id) and figmaToken, or figmaNode.");
+      // Tulpar's own Figma token reads only the built-in design systems' kits: someone else's file is read with theirs.
+      if (ref && !node && !args.figmaToken && ref.fileKey !== o.kitFileKey(p.dir)) return refuse("Reading a frame from your Figma file needs your Figma token (figmaToken), used for this call only and never stored; or send the frame itself as figmaNode.");
       if (!o.allow()) return refuse("This account has used its hourly allowance of hosted verifications. Try again later.");
       let staged: ReturnType<typeof stage>;
       try {

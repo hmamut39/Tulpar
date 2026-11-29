@@ -29,7 +29,7 @@ import { loadDotEnv } from "@tulpar/cli/env";
 import { DEFAULT_OPENAI_MODEL, OpenAiLlm, pageSections, parseFigmaUrl, stripFigmaIds, supportsOutput, type AdapterManifest, type GeneratedFile, type Llm, type OutputChoice } from "@tulpar/core";
 import { loadProject, withAdapter } from "@tulpar/cli/project";
 import { loadDesign } from "@tulpar/cli/pipeline";
-import { Accounts, type Account } from "./accounts.ts";
+import { Accounts, type Account, type StartKind } from "./accounts.ts";
 import { authFromEnv, clearSession, finishSignIn, sessionAccount, setSession, signInNext, startSignIn, type AuthConfig } from "./auth.ts";
 import { applyEvent, billingFromEnv, checkoutUrl, portalUrl, revenue, verifyWebhook, type BillingConfig, type Revenue } from "./billing.ts";
 import { addProject, type AddJob, type Framework } from "./custom-projects.ts";
@@ -49,6 +49,8 @@ export interface ServerOptions {
   runsPerHour?: number;
   /** Generations per day across all visitors. */
   runsPerDay?: number;
+  /** The free share of the daily cap (trial accounts and invite codes), so free use never takes Pro's room. */
+  trialRunsPerDay?: number;
   /** Jobs waiting or running before new ones are turned away. */
   maxQueue?: number;
   /** Take the visitor's address from x-forwarded-for (only behind a proxy that sets it). */
@@ -166,7 +168,7 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
   const log = options.log ?? ((line: string) => console.log(line));
   const runs = new Map<string, number[]>();
   // When each job was counted against its visitor's limits: a job that fails before the model runs is not counted.
-  const jobStamps = new Map<string, { visitor: string; at: number }>();
+  const jobStamps = new Map<string, { visitor: string; at: number; kind?: StartKind; charge?: number }>();
   // A repeated request (same design, project, options and person) → the job that answers it; see /api/jobs.
   const repeats = new Map<string, string>();
   const today: number[] = [];
@@ -179,6 +181,23 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
   if (lostRuns) log(JSON.stringify({ event: "lost-runs-refunded", at: new Date().toISOString(), count: lostRuns }));
   const jobAccounts = new Map<string, { id: number; login: string; charged?: number }>(); // job id → the account it counts against
   const proPrice = options.proPriceLabel ?? process.env.TULPAR_PRO_PRICE_LABEL ?? "$29";
+  // Daily caps that bound the model bill. With accounts they are counted in the database, so a restart forgets
+  // nothing; all generations (TULPAR_RUNS_PER_DAY), and the free share of them (TULPAR_TRIAL_RUNS_PER_DAY), so free use
+  // never takes Pro's room. Generation can be paused outright (TULPAR_GENERATION_PAUSED=1, or the owner's dashboard).
+  const trialPerDay = options.trialRunsPerDay ?? Number(process.env.TULPAR_TRIAL_RUNS_PER_DAY || Math.ceil(runsPerDay / 2));
+  const paused = () => process.env.TULPAR_GENERATION_PAUSED === "1" || accounts?.setting("generation_paused") === "1";
+  const kindOf = (code: string | undefined, account: Account | undefined): StartKind => (code ? "invite" : account && accounts!.allowance(account).plan === "pro" ? "pro" : "trial");
+  const LIMIT_REACHED = "Tulpar has reached today's generation limit. Try again tomorrow.";
+  const dailyRefusal = (kind: StartKind, charge: number): string | undefined => {
+    if (paused()) return "New generations are paused for a short while. Checks and your results still work; try again soon.";
+    if (!accounts) {
+      while (today.length && Date.now() - today[0]! > 86_400_000) today.shift();
+      return today.length + charge > runsPerDay ? LIMIT_REACHED : undefined;
+    }
+    if (accounts.startsToday() + charge > runsPerDay) return LIMIT_REACHED;
+    if (kind !== "pro" && accounts.startsToday("trial") + accounts.startsToday("invite") + charge > trialPerDay) return "Today's free generations are all used. Try again tomorrow, or go Pro to keep going today.";
+    return undefined;
+  };
   const admins = new Set((options.admins ?? (process.env.TULPAR_ADMINS ?? "").split(",")).map((a) => a.trim().toLowerCase()).filter(Boolean));
   // OpenAI prices in dollars per million tokens, for the dashboard's cost estimate; unset means "not estimated".
   const inputPerM = Number(process.env.TULPAR_OPENAI_INPUT_PER_M || 0);
@@ -230,6 +249,7 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
         const list = runs.get(stamp.visitor);
         if (list?.includes(stamp.at)) list.splice(list.indexOf(stamp.at), 1);
         if (today.includes(stamp.at)) today.splice(today.indexOf(stamp.at), 1);
+        if (stamp.kind) accounts?.countStarts(stamp.kind, -(stamp.charge ?? 1), new Date(stamp.at));
       }
       jobStamps.delete(job.id);
       accounts?.closeRun(job.id);
@@ -262,8 +282,8 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
     const visitor = clientId(req, trustProxy);
     const recent = (runs.get(visitor) ?? []).filter((t) => Date.now() - t < 3_600_000);
     if (recent.length >= runsPerHour) return refuse(429, { error: `Limit reached: ${runsPerHour} generations per hour.` });
-    while (today.length && Date.now() - today[0]! > 86_400_000) today.shift();
-    if (today.length >= runsPerDay) return refuse(429, { error: "Tulpar has reached today's generation limit. Try again tomorrow." });
+    const daily = dailyRefusal(kindOf(code, account), 1);
+    if (daily) return refuse(paused() ? 503 : 429, { error: daily, ...(/go Pro/.test(daily) && billing && { upgrade: true }) });
     if (queue.pending >= maxQueue) return refuse(503, { error: "Tulpar is busy. Try again in a few minutes." });
     return { ...(code && { code }), ...(account && { account }), visitor, recent };
   };
@@ -365,7 +385,8 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
           pricing: { trialGenerations: Number(process.env.TULPAR_TRIAL_GENERATIONS || 20), proGenerations: Number(process.env.TULPAR_PRO_GENERATIONS || 300), proPrice },
           model: model ? model.name : null,
           defaultModel: DEFAULT_OPENAI_MODEL,
-          figmaTokenOnServer: !!process.env.FIGMA_TOKEN,
+          // The server's own token reads only the built-in kits: a visitor's file needs their own.
+          figmaTokenOnServer: false,
         });
       }
 
@@ -396,7 +417,20 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
           }
           const g = stats.generations;
           const cost = inputPerM || outputPerM ? Math.round(((g.inputTokens / 1e6) * inputPerM + (g.outputTokens / 1e6) * outputPerM) * 100) / 100 : null;
-          return json(res, 200, { ...stats, cost, costRates: inputPerM || outputPerM ? { inputPerM, outputPerM } : null, revenue: revenueCache?.value ?? null });
+          const day = { all: accounts.startsToday(), pro: accounts.startsToday("pro"), free: accounts.startsToday("trial") + accounts.startsToday("invite"), cap: runsPerDay, freeCap: trialPerDay, paused: paused() };
+          return json(res, 200, { ...stats, cost, costRates: inputPerM || outputPerM ? { inputPerM, outputPerM } : null, revenue: revenueCache?.value ?? null, today: day });
+        }
+        // The owner's switch: new generations paused (or resumed) at once, kept across restarts. Checks, results and
+        // sign-in go on. TULPAR_GENERATION_PAUSED=1 pauses them too, whatever this says.
+        if (req.method === "POST" && path === "/api/admin/pause") {
+          const id = sessionAccount(req, auth);
+          const account = id === undefined ? undefined : accounts.get(id);
+          if (!account) return json(res, 401, { error: "Sign in first." });
+          if (!admins.has(account.login.toLowerCase())) return json(res, 403, { error: "This page is for Tulpar's owner." });
+          const body = await readJson(req);
+          accounts.setSetting("generation_paused", body.paused === true ? "1" : undefined);
+          log(JSON.stringify({ event: "generation-paused", at: new Date().toISOString(), paused: body.paused === true, by: account.login }));
+          return json(res, 200, { paused: paused() });
         }
         // An app (the VS Code extension) gets a token for the signed-in account. Only from the site itself:
         // the session cookie is SameSite and the JSON body needs a CORS preflight no other site passes.
@@ -515,8 +549,12 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
         const manifest = manifests.get(project.adapter);
         if (manifest && !supportsOutput(manifest, output)) return json(res, 400, { error: "This framework does not write that language and styling. Pick one from the list." });
 
-        // The visitor's own token first; the server's only as a fallback for the owner's own use.
-        const figmaToken = (typeof body.figmaToken === "string" && body.figmaToken.trim()) || process.env.FIGMA_TOKEN || undefined;
+        // The visitor's own token. Tulpar's own reads only the built-in design systems' kits (or serves the owner):
+        // someone else's file is never read with it.
+        const ownToken = typeof body.figmaToken === "string" && body.figmaToken.trim() ? body.figmaToken.trim() : undefined;
+        const serverMayRead = !!ref && (ref.fileKey === kitFileKey(project.dir) || (!!account && admins.has(account.login.toLowerCase())));
+        const figmaToken = ownToken || (serverMayRead ? process.env.FIGMA_TOKEN : undefined) || undefined;
+        if (ref && !ownToken && !serverMayRead && !node) return json(res, 400, { error: "Reading a frame from your Figma file needs your Figma token: Figma → Settings → Security → Personal access tokens, with File content read access. It is used for this run only and never stored. Or upload a screenshot." });
         // A whole page costs one generation per section and one for the page: counted before anything runs.
         const page = body.page === true;
         let charge = 1;
@@ -543,10 +581,13 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
           return json(res, 202, { id: same.id, reused: true });
         }
 
+        const kind = kindOf(code, account);
+        const overCap = charge > 1 ? dailyRefusal(kind, charge) : undefined;
+        if (overCap) return json(res, 429, { error: overCap });
         const at = Date.now();
         recent.push(at);
         runs.set(visitor, recent);
-        today.push(at);
+        if (!accounts) today.push(at);
         const input: JobInput = {
           projectDir: project.dir,
           name,
@@ -564,8 +605,10 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
           const counted = accounts!.consume(account.id, new Date(), charge);
           if (!counted.consumed) return json(res, 402, { error: counted.blocked, upgrade: !!billing });
         }
+        // Counted against the day only once it is really charged: a refused request takes no one's room.
+        accounts?.countStarts(kind, charge, new Date(at));
         const id = queue.add(input, { priority: !!code || (account && accounts!.allowance(accounts!.get(account.id)!).plan === "pro"), owner: ownerOf(code, account) });
-        jobStamps.set(id, { visitor, at });
+        jobStamps.set(id, { visitor, at, ...(accounts && { kind, charge }) });
         if (repeat) {
           repeats.set(repeat, id);
           // Forget keys whose job is gone (an hour later), so the map stays the size of the jobs kept.
@@ -600,11 +643,13 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
         const at = Date.now();
         recent.push(at);
         runs.set(visitor, recent);
-        today.push(at);
+        if (!accounts) today.push(at);
         if (account) {
           const counted = accounts!.consume(account.id, new Date());
           if (!counted.consumed) return json(res, 402, { error: counted.blocked, upgrade: !!billing });
         }
+        const kind = kindOf(code, account);
+        accounts?.countStarts(kind, 1, new Date(at));
         const input: JobInput = {
           projectDir: from.input.projectDir,
           name: from.input.name,
@@ -612,7 +657,7 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
           change: { of: from.id, request, files, context: from.context },
         };
         const id = queue.add(input, { priority: !!code || (account && accounts!.allowance(accounts!.get(account.id)!).plan === "pro"), owner: ownerOf(code, account) });
-        jobStamps.set(id, { visitor, at });
+        jobStamps.set(id, { visitor, at, ...(accounts && { kind, charge: 1 }) });
         if (code) invites.set(id, createHash("sha256").update(code).digest("hex").slice(0, 8));
         if (account) {
           jobAccounts.set(id, { id: account.id, login: account.login, charged: 1 });

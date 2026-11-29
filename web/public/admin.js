@@ -18,6 +18,18 @@ async function load(days) {
     return;
   }
   $("dashState").hidden = true;
+  // Today against the daily caps, and the switch that pauses new generations at once.
+  if (data.today) {
+    const t = data.today;
+    $("today").hidden = false;
+    $("todayText").textContent = `${t.paused ? "New generations are PAUSED. " : ""}Today: ${num(t.all)} of ${num(t.cap)} generations (${num(t.pro)} Pro, ${num(t.free)} free of ${num(t.freeCap)}).`;
+    $("pauseBtn").textContent = t.paused ? "Resume generations" : "Pause new generations";
+    $("pauseBtn").onclick = async () => {
+      if (!t.paused && !confirm("Pause new generations for everyone? Checks and results keep working.")) return;
+      await fetch("/api/admin/pause", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ paused: !t.paused }) });
+      load(days);
+    };
+  }
   const g = data.generations;
   const q = data.quality;
   const r = data.revenue;

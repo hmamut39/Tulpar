@@ -100,6 +100,9 @@ export function limitsFromEnv(): Limits {
 
 const ACTIVE = new Set(["active", "trialing"]);
 
+/** Who pays for a generation: a Pro account, a trial account, or an invite code. */
+export type StartKind = "pro" | "trial" | "invite";
+
 export class Accounts {
   readonly #db: DatabaseSync;
   readonly #limits: Limits;
@@ -129,6 +132,10 @@ export class Accounts {
       -- What people thought of a result: the rating and an optional comment they typed. No design or code.
       CREATE TABLE IF NOT EXISTS feedback (job TEXT PRIMARY KEY, at TEXT NOT NULL, project TEXT NOT NULL, source TEXT NOT NULL, status TEXT, rating TEXT NOT NULL, comment TEXT);
       CREATE TABLE IF NOT EXISTS open_runs (job TEXT PRIMARY KEY, account INTEGER NOT NULL, started_at TEXT NOT NULL);
+      -- Generations started each day (UTC), by who pays: the daily caps that bound the model bill, kept across restarts.
+      CREATE TABLE IF NOT EXISTS daily_starts (day TEXT NOT NULL, kind TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, kind));
+      -- The owner's switches (generation paused), kept across restarts.
+      CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       -- One row per finished generation, for the owner's dashboard: no design, code or token.
       CREATE TABLE IF NOT EXISTS generations (
         id INTEGER PRIMARY KEY,
@@ -235,6 +242,32 @@ export class Accounts {
       this.#db.prepare("UPDATE accounts SET used = used + ? WHERE id = ?").run(count, id);
     }
     return { ...this.allowance(this.get(id)!, now), consumed: true };
+  }
+
+  /** Generations started today (UTC), of one kind (pro, trial, invite) or all. */
+  startsToday(kind?: StartKind, now = new Date()): number {
+    const day = now.toISOString().slice(0, 10);
+    const r = (kind
+      ? this.#db.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM daily_starts WHERE day = ? AND kind = ?").get(day, kind)
+      : this.#db.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM daily_starts WHERE day = ?").get(day)) as { n: number };
+    return Number(r.n);
+  }
+
+  /** Counts generations started (or, with a negative count, gives them back) on the day they started. */
+  countStarts(kind: StartKind, count: number, now = new Date()): void {
+    const day = now.toISOString().slice(0, 10);
+    this.#db
+      .prepare("INSERT INTO daily_starts (day, kind, count) VALUES (?, ?, MAX(0, ?)) ON CONFLICT(day, kind) DO UPDATE SET count = MAX(0, count + ?)")
+      .run(day, kind, count, count);
+  }
+
+  setting(key: string): string | undefined {
+    return (this.#db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined)?.value;
+  }
+
+  setSetting(key: string, value: string | undefined): void {
+    if (value === undefined) this.#db.prepare("DELETE FROM settings WHERE key = ?").run(key);
+    else this.#db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
   }
 
   /** Gives a generation back (it failed before reaching the model). */

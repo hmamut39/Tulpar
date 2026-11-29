@@ -594,3 +594,8 @@ h1, h2, h3 { text-wrap: balance; }
 @media (max-width: 520px) {
   .btn-hero, .btn-ghost { flex: 1 1 100%; justify-content: center; }
 }
+
+/* Admin: today against the daily caps, with the pause switch. */
+.dash-today { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 18px; padding: 14px 18px; border-radius: var(--radius); background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+.dash-today p { margin: 0; font-weight: 500; }
+.dash-today .btn-secondary { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
