@@ -84,7 +84,10 @@ export class AdapterHost {
 
   private constructor(channel: Channel) {
     this.#channel = channel;
-    createInterface({ input: channel.output }).on("line", (line) => this.#onLine(line));
+    // The reader passes on its input's errors (a reset connection): they are told by onGone, never left unheard.
+    createInterface({ input: channel.output })
+      .on("line", (line) => this.#onLine(line))
+      .on("error", () => {});
     channel.errors?.on("data", (chunk) => (this.#stderr = (this.#stderr + chunk).slice(-4000)));
     channel.onGone((code, why) => {
       const err = new AdapterError(-1, `Adapter exited (code ${code}). ${why ?? ""}${this.#stderr.trim()}`.trim());
@@ -114,9 +117,24 @@ export class AdapterHost {
    * local adapter gets, each call preceded by the files it needs (the folder of its entry), which the machine writes
    * at the same paths before it reads the call.
    */
-  static async connect(address: string, adapter: string): Promise<AdapterHost> {
+  static async connect(address: string, adapter: string, tries = 4): Promise<AdapterHost> {
+    // A sandbox machine that is still starting (or just finishing its last check) can drop a connection before it
+    // answers: nothing has run yet then, so the connection is made again.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await AdapterHost.#connectOnce(address, adapter);
+      } catch (err) {
+        if (attempt >= tries) throw err;
+        await new Promise((r) => setTimeout(r, 1500 * attempt));
+      }
+    }
+  }
+
+  static async #connectOnce(address: string, adapter: string): Promise<AdapterHost> {
     const url = new URL(address);
     const socket = connect({ host: url.hostname.replace(/^\[|\]$/g, ""), port: Number(url.port) });
+    // Errors are told by the handlers below (and as a closed connection); an unheard one must not end the process.
+    socket.on("error", () => {});
     try {
       await new Promise<void>((done, failed) => {
         socket.once("connect", done);

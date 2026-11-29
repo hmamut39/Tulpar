@@ -16,6 +16,9 @@ export async function loadProject(dir: string): Promise<Project> {
   return { root, config, params: { root, config: (config[config.adapter] as Record<string, unknown>) ?? {} } };
 }
 
+/** Adapters that only hand code to their own private machines, and so run here even when a sandbox is set. */
+const CLIENT_ONLY = new Set(["compose", "vaadin"]);
+
 /**
  * Start the project's adapter. Adapters are separate programs; the core only talks to them over stdio, or, where
  * TULPAR_ADAPTER_RUNNER names a sandbox machine (the server), over a connection to it: the code an adapter builds
@@ -25,7 +28,10 @@ export async function loadProject(dir: string): Promise<Project> {
  */
 export function startAdapter(project: Project): Promise<AdapterHost> {
   const runner = process.env.TULPAR_ADAPTER_RUNNER;
-  if (runner) {
+  // Compose's and Vaadin's adapters build and run nothing themselves: they read the source and hand it to their own
+  // private machines (the Compose builder, the Java runner), which already hold no secrets and block every way out.
+  // They stay here; every adapter that builds or runs code on its own machine goes to the sandbox.
+  if (runner && !CLIENT_ONLY.has(project.config.adapter)) {
     if (!project.root.startsWith(resolve(import.meta.dirname, "../../examples"))) {
       return Promise.reject(new Error("Design systems added from npm are paused while every build moves to a sandbox machine."));
     }
