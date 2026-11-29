@@ -252,6 +252,25 @@ describe("web API with sign-in and payments", () => {
     expect((await fetch(`${server.url}/api/admin/stats`, { headers: { cookie: forged } })).status).toBe(403);
   });
 
+  it("knows the owner by GitHub id when ids are set, and lets the owner pause and resume generation", async () => {
+    // A login can be renamed and taken by someone else; an id never changes hands. Mallory holds a login on the list.
+    const byId = await startServer({ repoRoot: repo, llm: () => never, auth, billing, accounts, fetch: fakeFetch, runsPerHour: 100, log: () => {}, admins: ["mallory"], adminIds: [42] }, 0);
+    try {
+      const mallory = accounts.signIn({ githubId: 77, login: "mallory" });
+      const payload = Buffer.from(JSON.stringify({ a: mallory.id, e: Date.now() + 60_000 })).toString("base64url");
+      const malloryCookie = `tulpar_session=${payload}.${createHmac("sha256", "s3cret").update(payload).digest("base64url")}`;
+      expect((await fetch(`${byId.url}/api/admin/stats`, { headers: { cookie: malloryCookie } })).status).toBe(403);
+      expect((await fetch(`${byId.url}/api/admin/stats`, { headers: { cookie } })).status).toBe(200);
+      const pause = (paused: boolean, who = cookie) => fetch(`${byId.url}/api/admin/pause`, { method: "POST", headers: { cookie: who, "content-type": "application/json" }, body: JSON.stringify({ paused }) });
+      expect((await pause(true, malloryCookie)).status).toBe(403);
+      expect(await (await pause(true)).json()).toEqual({ paused: true });
+      expect((await (await fetch(`${byId.url}/api/admin/stats`, { headers: { cookie } })).json()).today.paused).toBe(true);
+      expect(await (await pause(false)).json()).toEqual({ paused: false });
+    } finally {
+      await byId.close();
+    }
+  });
+
   it("does not accept a tampered session cookie", async () => {
     const [name, value] = cookie.split("=");
     const tampered = `${name}=${value!.replace(/^./, (c) => (c === "e" ? "f" : "e"))}`;

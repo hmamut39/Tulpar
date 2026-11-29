@@ -73,6 +73,9 @@ export interface ServerOptions {
   proPriceLabel?: string;
   /** GitHub logins that may open the owner dashboard; default TULPAR_ADMINS (comma-separated). */
   admins?: string[];
+  /** GitHub account ids that may (TULPAR_ADMIN_IDS): when set, they decide alone. A login can be renamed and taken by
+   * someone else; an id never changes hands. */
+  adminIds?: number[];
   /** Days between weekly drift checks (web/src/canary.ts); default TULPAR_CANARY_DAYS, off when unset. */
   canaryDays?: number;
   /** How often the drift check looks whether a run is due (tests). */
@@ -199,6 +202,8 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
     return undefined;
   };
   const admins = new Set((options.admins ?? (process.env.TULPAR_ADMINS ?? "").split(",")).map((a) => a.trim().toLowerCase()).filter(Boolean));
+  const adminIds = new Set(options.adminIds ?? (process.env.TULPAR_ADMIN_IDS ?? "").split(",").map((a) => Number(a.trim())).filter((n) => n > 0));
+  const isAdmin = (account: Account) => (adminIds.size ? adminIds.has(account.githubId) : admins.has(account.login.toLowerCase()));
   // OpenAI prices in dollars per million tokens, for the dashboard's cost estimate; unset means "not estimated".
   const inputPerM = Number(process.env.TULPAR_OPENAI_INPUT_PER_M || 0);
   const outputPerM = Number(process.env.TULPAR_OPENAI_OUTPUT_PER_M || 0);
@@ -409,7 +414,7 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
           const id = sessionAccount(req, auth);
           const account = id === undefined ? undefined : accounts.get(id);
           if (!account) return json(res, 401, { error: "Sign in first." });
-          if (!admins.has(account.login.toLowerCase())) return json(res, 403, { error: "This page is for Tulpar's owner." });
+          if (!isAdmin(account)) return json(res, 403, { error: "This page is for Tulpar's owner." });
           const days = Math.min(365, Math.max(1, Number(url.searchParams.get("days") || 30)));
           const stats = accounts.stats(days);
           if (billing && (!revenueCache || Date.now() - revenueCache.at > 300_000)) {
@@ -426,7 +431,7 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
           const id = sessionAccount(req, auth);
           const account = id === undefined ? undefined : accounts.get(id);
           if (!account) return json(res, 401, { error: "Sign in first." });
-          if (!admins.has(account.login.toLowerCase())) return json(res, 403, { error: "This page is for Tulpar's owner." });
+          if (!isAdmin(account)) return json(res, 403, { error: "This page is for Tulpar's owner." });
           const body = await readJson(req);
           accounts.setSetting("generation_paused", body.paused === true ? "1" : undefined);
           log(JSON.stringify({ event: "generation-paused", at: new Date().toISOString(), paused: body.paused === true, by: account.login }));
@@ -559,7 +564,7 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
         // The visitor's own token. Tulpar's own reads only the built-in design systems' kits (or serves the owner):
         // someone else's file is never read with it.
         const ownToken = typeof body.figmaToken === "string" && body.figmaToken.trim() ? body.figmaToken.trim() : undefined;
-        const serverMayRead = !!ref && (ref.fileKey === kitFileKey(project.dir) || (!!account && admins.has(account.login.toLowerCase())));
+        const serverMayRead = !!ref && (ref.fileKey === kitFileKey(project.dir) || (!!account && isAdmin(account)));
         const figmaToken = ownToken || (serverMayRead ? process.env.FIGMA_TOKEN : undefined) || undefined;
         if (ref && !ownToken && !serverMayRead && !node) return json(res, 400, { error: "Reading a frame from your Figma file needs your Figma token: Figma → Settings → Security → Personal access tokens, with File content read access. It is used for this run only and never stored. Or upload a screenshot." });
         // A whole page costs one generation per section and one for the page: counted before anything runs.
@@ -883,11 +888,15 @@ if (import.meta.filename === resolve(process.argv[1] ?? "")) {
   console.log(`Tulpar web page: ${server.url}`);
   if (!process.env.OPENAI_API_KEY) console.log("! OPENAI_API_KEY is not set: the page loads, but generation is disabled. See .env.example.");
   if (!accessCodes().length) console.log("! No access code is set: anyone who can reach this port can spend your OpenAI key. Fine on localhost only.");
-  // On a deploy the platform sends SIGTERM: stop taking requests, let the running job finish (up to 2 minutes).
+  // One unexpected error must not end the server and every job in memory with it: it is logged, and the server goes on.
+  process.on("unhandledRejection", (reason) => console.error(JSON.stringify({ event: "unhandled-rejection", at: new Date().toISOString(), error: String((reason as Error)?.stack ?? reason).slice(0, 2000) })));
+  process.on("uncaughtException", (err) => console.error(JSON.stringify({ event: "uncaught-exception", at: new Date().toISOString(), error: String(err?.stack ?? err).slice(0, 2000) })));
+  // On a deploy the platform sends SIGTERM: stop taking requests, let the running job finish, within the platform's
+  // kill_timeout (300 s in fly.toml): a Flutter or Compose run takes minutes.
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
     process.once(signal, async () => {
       console.log(`${signal}: finishing the running generation, then stopping.`);
-      setTimeout(() => process.exit(0), 120_000).unref();
+      setTimeout(() => process.exit(0), 280_000).unref();
       await Promise.all([server.close(), server.drain()]);
       process.exit(0);
     });

@@ -18,6 +18,8 @@ kill_timeout = "300s"
   PORT = "8080"
   TULPAR_TRUST_PROXY = "1"
   TULPAR_RUNS_PER_HOUR = "10"
+  # Who may open the owner's dashboard and pause generation: GitHub account ids, which never change hands (a login can).
+  TULPAR_ADMIN_IDS = "250864831"
   # Daily caps on generations, kept in the accounts database (web/src/server.ts dailyRefusal): all of them, and the
   # free share (trials, invite codes), so free use never takes Pro's room. Set low until the cost per generation is
   # measured; the owner's dashboard can also pause generation at once.
