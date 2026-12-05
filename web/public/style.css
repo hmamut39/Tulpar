@@ -16,7 +16,8 @@
   --field: color-mix(in srgb, var(--cloud) 70%, #ffffff);
   --accent: var(--indigo);
   --accent-soft: color-mix(in srgb, var(--indigo) 10%, transparent);
-  --danger: var(--rose);
+  /* Rose as text needs 4.5:1 (WCAG AA): a shade of it toward Ink here, toward Cloud at night. Fills use Rose itself. */
+  --danger: color-mix(in srgb, var(--rose) 76%, var(--ink));
   --danger-soft: color-mix(in srgb, var(--rose) 10%, transparent);
   --code-bg: var(--ink);
   --radius: 14px;
@@ -41,6 +42,7 @@
     --accent: color-mix(in srgb, var(--indigo) 50%, var(--cloud));
     --accent-soft: color-mix(in srgb, var(--indigo) 22%, transparent);
     --danger-soft: color-mix(in srgb, var(--rose) 18%, transparent);
+    --danger: color-mix(in srgb, var(--rose) 62%, var(--cloud));
     --code-bg: color-mix(in srgb, var(--ink) 70%, black);
     --shadow: 0 0 0 1px var(--line);
     color-scheme: dark;
@@ -57,6 +59,7 @@
     --accent: color-mix(in srgb, var(--indigo) 50%, var(--cloud));
     --accent-soft: color-mix(in srgb, var(--indigo) 22%, transparent);
     --danger-soft: color-mix(in srgb, var(--rose) 18%, transparent);
+    --danger: color-mix(in srgb, var(--rose) 62%, var(--cloud));
     --code-bg: color-mix(in srgb, var(--ink) 70%, black);
     --shadow: 0 0 0 1px var(--line);
     color-scheme: dark;
@@ -570,7 +573,7 @@ h1, h2, h3 { text-wrap: balance; }
 .btn-hero:hover svg { transform: translateX(4px); }
 .btn-ghost { color: var(--text); background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent); transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .2s ease, color .15s ease; }
 .btn-ghost:hover { color: var(--accent); transform: translateY(-1px); box-shadow: 0 0 0 1px var(--accent), 0 10px 24px -12px color-mix(in srgb, var(--indigo) 55%, transparent); }
-.btn-ghost:hover svg { transform: translate(2px, -2px); }
+.btn-ghost:hover svg { transform: translateX(4px); }
 .btn-ghost:active, .btn-hero:active { transform: scale(.98); }
 #form { scroll-margin-top: 90px; }
 
@@ -599,3 +602,19 @@ h1, h2, h3 { text-wrap: balance; }
 .dash-today { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 18px; padding: 14px 18px; border-radius: var(--radius); background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
 .dash-today p { margin: 0; font-weight: 500; }
 .dash-today .btn-secondary { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
+
+/* Phone menu: on narrow screens the page links fold into a menu button beside the account and theme switch. */
+.nav-menu { display: none; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--text); cursor: pointer; }
+.nav-menu svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.nav-menu:hover { background: var(--accent-soft); }
+@media (max-width: 560px) {
+  .nav-menu { display: inline-flex; order: 3; }
+  .nav.open .nav-links > a { display: block; }
+  .nav.open .nav-links { position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 0; padding: 8px 16px 14px; background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: 0 16px 24px -16px color-mix(in srgb, var(--ink) 30%, transparent); }
+  .nav.open .nav-links > a { padding: 12px 4px; font-size: 16px; color: var(--text); border-bottom: 1px solid var(--line); }
+  .nav.open .nav-links > a[aria-current="page"] { color: var(--accent); }
+  .nav.open .nav-links > .account, .nav.open .nav-links > .theme-switch { margin-top: 12px; align-self: flex-start; }
+}
+@media (max-width: 560px) { .nav-links { margin-left: auto; } }
+/* "Sign in" and "with GitHub" are two flex items: the button's gap is their space, one gap, not two. */
+.btn-github .btn-long { margin-left: -3px; }

@@ -875,7 +875,14 @@ const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".j
 
 async function serveStatic(res: ServerResponse, dir: string, path: string, headOnly = false): Promise<void> {
   const file = resolve(dir, `.${decodeURIComponent(path)}`);
-  if (!file.startsWith(dir) || !existsSync(file) || !TYPES[extname(file)]) return json(res, 404, { error: "Not found." });
+  if (!file.startsWith(dir) || !existsSync(file) || !TYPES[extname(file)]) {
+    // A page address that leads nowhere gets the site's own page saying so; an API or a file keeps the JSON answer.
+    const page = !path.startsWith("/api/") && !extname(path) && existsSync(join(dir, "404.html"));
+    if (!page) return json(res, 404, { error: "Not found." });
+    res.writeHead(404, { "content-type": TYPES[".html"]!, "x-content-type-options": "nosniff" });
+    res.end(headOnly ? undefined : await readFile(join(dir, "404.html")));
+    return;
+  }
   res.writeHead(200, { "content-type": TYPES[extname(file)]!, "x-content-type-options": "nosniff" });
   res.end(headOnly ? undefined : await readFile(file));
 }

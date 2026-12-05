@@ -80,7 +80,10 @@ export function showNotice(text, actionLabel, action) {
   $("noticeAction").textContent = actionLabel || "";
   $("noticeAction").onclick = action;
   $("notice").hidden = false;
-  $("notice").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  // In the middle of the screen, clear of the sticky header, and read out by screen readers.
+  $("notice").scrollIntoView({ behavior: "smooth", block: "center" });
+  $("notice").setAttribute("tabindex", "-1");
+  $("notice").focus({ preventScroll: true });
 }
 
 on("upgradeBtn", "click", upgrade);

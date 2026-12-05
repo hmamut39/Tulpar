@@ -34,7 +34,7 @@ const option = (value, label) => `<option value="${value}">${label}</option>`;
 const SOON = [["vaadin", "Java", "Vaadin"], ["compose", "Kotlin", "Compose"], ["swiftui", "Swift", "SwiftUI"]];
 const soon = () => SOON.filter(([a]) => ![...$("framework").options].some((o) => o.value === a));
 const languagesSoon = () => `<optgroup label="Coming with their frameworks">${soon().map(([, l, f]) => `<option disabled>${l} · ${f}</option>`).join("")}</optgroup>`;
-const languagesLater = () => `${soon().map(([, l]) => l).join(", ").replace(/, ([^,]*)$/, " and $1")} arrive with their frameworks.`;
+const languagesLater = () => { const s = soon(); return s.length ? `${s.map(([, l, f]) => `${f} (${l})`).join(", ").replace(/, ([^,]*)$/, " and $1")} ${s.length === 1 ? "is" : "are"} coming soon.` : ""; };
 // Languages another framework writes: someone looking for C# looks here, so choosing one switches framework.
 const LANGUAGES_ELSEWHERE = [["blazor", "C# · Blazor"], ["leptos", "Rust · Leptos"], ["vaadin", "Java · Vaadin"], ["compose", "Kotlin · Compose"], ["flutter", "Dart · Flutter"], ["web-components", "HTML · Web Components"], ["react", "TypeScript · React"]];
 const SWITCH = "framework:";
@@ -136,7 +136,13 @@ async function init() {
   // With sign-in on, invite codes still work, behind a small link.
   $("inviteToggle").hidden = !(config.signIn && config.inviteCodes);
   await initAccount(config);
-  $("modelNote").textContent = config.model ? `Runs on ${config.model.replace(/^openai:/, "OpenAI ")}` : "Generation is off: the server has no OpenAI key.";
+  // Which model runs is ours to change, not the visitor's concern: said only when generation is off.
+  $("modelNote").textContent = config.model ? "" : "Generation is off: the server has no OpenAI key.";
+  // Signed out, the button says what it will do (sign in, then the free trial) instead of failing quietly.
+  if (config.signIn && !signedIn()) {
+    $("submitLabel").textContent = `Sign in with GitHub to generate (${config.pricing.trialGenerations} free)`;
+    $("submit").dataset.signIn = "1";
+  }
   $("submit").disabled = !config.model;
   $("tokenHint").textContent = config.figmaTokenOnServer ? "optional" : "needed for new frames";
   const saved = storage.get(TOKEN_KEY);
@@ -280,6 +286,11 @@ $("change").addEventListener("submit", async (e) => {
 $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   showError("");
+  // Signed out, with no invite code: off to sign in, back to this page after.
+  if ($("submit").dataset.signIn === "1" && !$("accessCode").value) {
+    location.href = `/auth/github?next=${encodeURIComponent(location.pathname)}`;
+    return;
+  }
   const m = mode();
   const figmaUrl = m === "image" ? "" : $("figmaUrl").value.trim();
   const useImage = m !== "figma";

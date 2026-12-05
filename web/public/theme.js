@@ -19,6 +19,30 @@
   document.addEventListener("DOMContentLoaded", () => {
     const bar = document.querySelector(".nav-links") ?? document.querySelector(".nav-inner");
     if (!bar) return;
+    // On a phone the page links fold into a menu (style.css .nav-menu): a button that opens them under the bar.
+    const nav = document.querySelector(".nav");
+    const inner = document.querySelector(".nav-inner");
+    if (nav && inner && document.getElementById("navLinks")) {
+      const menu = document.createElement("button");
+      menu.type = "button";
+      menu.className = "nav-menu";
+      menu.setAttribute("aria-label", "Menu");
+      menu.setAttribute("aria-controls", "navLinks");
+      menu.setAttribute("aria-expanded", "false");
+      menu.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+      menu.addEventListener("click", () => {
+        const open = nav.classList.toggle("open");
+        menu.setAttribute("aria-expanded", String(open));
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && nav.classList.contains("open")) {
+          nav.classList.remove("open");
+          menu.setAttribute("aria-expanded", "false");
+          menu.focus();
+        }
+      });
+      inner.append(menu);
+    }
     const button = document.createElement("button");
     button.type = "button";
     button.className = "theme-switch";

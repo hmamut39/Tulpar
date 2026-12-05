@@ -80,6 +80,16 @@ describe("web API", () => {
     expect((await fetch(`${server.url}/%2e%2e/src/server.ts`)).status).toBe(404);
   });
 
+  it("answers a page address that leads nowhere with its own page, and an API one with JSON", async () => {
+    const page = await fetch(`${server.url}/no-such-page`);
+    expect(page.status).toBe(404);
+    expect(page.headers.get("content-type")).toMatch(/text\/html/);
+    expect(await page.text()).toContain("This page isn't here.");
+    const api = await fetch(`${server.url}/api/no-such-thing`);
+    expect(api.status).toBe(404);
+    expect(api.headers.get("content-type")).toMatch(/json/);
+  });
+
   it.skipIf(!ready)("runs a generation, never echoes the Figma token, and serves the render and the zip", async () => {
     const res = await post({ accessCode: "open-sesame", project: "carbon-react", figmaUrl: FRAME, name: "ModalActions", figmaToken: "figd_secret" });
     expect(res.status).toBe(202);
