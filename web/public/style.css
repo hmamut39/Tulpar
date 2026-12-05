@@ -699,3 +699,5 @@ h1, h2, h3 { text-wrap: balance; }
 .check-next { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .check-next .btn-secondary { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 .hero-check { margin-top: 14px; }
+.sample-cta { margin-top: 22px; display: grid; justify-items: center; gap: 8px; text-align: center; }
+.sample-cta .btn-secondary { border: 0; cursor: pointer; font: inherit; font-weight: 600; }

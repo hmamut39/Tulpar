@@ -1,0 +1,94 @@
+{
+ "name": "SignInCard",
+ "project": "IBM Carbon · React",
+ "recorded": "29 November 2026",
+ "seconds": 654,
+ "attempts": 2,
+ "tokens": 20431,
+ "model": "gpt-6-astra",
+ "input": "/examples/signin-screenshot.png",
+ "render": "/examples/carbon-react-signin.png",
+ "checks": [
+  {
+   "id": "build",
+   "status": "pass",
+   "summary": "Built: the files compile"
+  },
+  {
+   "id": "render",
+   "status": "pass",
+   "summary": "Rendered in a sandboxed browser, network blocked"
+  },
+  {
+   "id": "components",
+   "status": "pass",
+   "summary": "Design-system components: Carbon's TextInput, PasswordInput, Checkbox and Button, not look-alikes"
+  },
+  {
+   "id": "colors",
+   "status": "pass",
+   "summary": "Colours come from Carbon tokens"
+  },
+  {
+   "id": "type",
+   "status": "pass",
+   "summary": "Type comes from Carbon tokens"
+  },
+  {
+   "id": "spacing",
+   "status": "pass",
+   "summary": "Spacing comes from Carbon tokens"
+  },
+  {
+   "id": "layout",
+   "status": "pass",
+   "summary": "Layout matches the screenshot"
+  },
+  {
+   "id": "text",
+   "status": "pass",
+   "summary": "Text matches the screenshot"
+  },
+  {
+   "id": "typeface",
+   "status": "pass",
+   "summary": "Typeface matches the screenshot"
+  },
+  {
+   "id": "tests",
+   "status": "pass",
+   "summary": "Its own generated tests ran and passed"
+  },
+  {
+   "id": "visual",
+   "status": "pass",
+   "summary": "Pixels match the screenshot"
+  },
+  {
+   "id": "states",
+   "status": "pass",
+   "summary": "Hover, pressed and focus states checked with a real mouse and keyboard"
+  },
+  {
+   "id": "safety",
+   "status": "pass",
+   "summary": "Safe: no network calls, secrets, stored data or raw HTML"
+  },
+  {
+   "id": "reusable",
+   "status": "pass",
+   "summary": "Reusable: every piece of content is a typed prop with the design's value as its default; the form's submit is an event"
+  },
+  {
+   "id": "accessible",
+   "status": "pass",
+   "summary": "Accessible: a WCAG 2 A and AA audit of the rendered form passed"
+  }
+ ],
+ "files": [
+  {
+   "path": "SignInCard.tsx",
+   "content": "import { useId, useState, type FormEvent } from \"react\";\nimport { Button, Checkbox, PasswordInput, TextInput } from \"@carbon/react\";\nimport \"./SignInCard.css\";\n\nexport interface SignInValues {\n  email: string;\n  password: string;\n  rememberMe: boolean;\n}\n\nexport interface SignInCardProps {\n  title?: string;\n  description?: string;\n  emailLabel?: string;\n  emailPlaceholder?: string;\n  passwordLabel?: string;\n  passwordPlaceholder?: string;\n  rememberMeLabel?: string;\n  submitLabel?: string;\n  onEmailChange?: (email: string) => void;\n  onPasswordChange?: (password: string) => void;\n  onRememberMeChange?: (rememberMe: boolean) => void;\n  onSubmit?: (values: SignInValues) => void;\n}\n\nexport default function SignInCard({\n  title = \"Sign in\",\n  description = \"Use your work email to continue.\",\n  emailLabel = \"Email\",\n  emailPlaceholder = \"name@company.com\",\n  passwordLabel = \"Password\",\n  passwordPlaceholder = \"••••••••\",\n  rememberMeLabel = \"Remember me\",\n  submitLabel = \"Sign in\",\n  onEmailChange,\n  onPasswordChange,\n  onRememberMeChange,\n  onSubmit,\n}: SignInCardProps = {}) {\n  const id = useId();\n  const [email, setEmail] = useState(\"\");\n  const [password, setPassword] = useState(\"\");\n  const [rememberMe, setRememberMe] = useState(false);\n\n  function handleSubmit(event: FormEvent<HTMLFormElement>) {\n    event.preventDefault();\n    onSubmit?.({ email, password, rememberMe });\n  }\n\n  return (\n    <section\n      className=\"sign-in-card\"\n      data-figma-id=\"screenshot\"\n      aria-labelledby={`${id}-title`}\n    >\n      <div className=\"sign-in-card__container\" data-figma-id=\"e1\">\n        <header className=\"sign-in-card__header\">\n          <h1\n            id={`${id}-title`}\n            className=\"sign-in-card__title\"\n            data-figma-id=\"e2\"\n          >\n            {title}\n          </h1>\n          <p className=\"sign-in-card__description\" data-figma-id=\"e3\">\n            {description}\n          </p>\n        </header>\n        <form className=\"sign-in-card__form\" onSubmit={handleSubmit}>\n          <TextInput\n            id={`${id}-email`}\n            data-figma-id=\"e4\"\n            size=\"md\"\n            labelText={emailLabel}\n            placeholder={emailPlaceholder}\n            value={email}\n            onChange={(event) => {\n              setEmail(event.target.value);\n              onEmailChange?.(event.target.value);\n            }}\n          />\n          <PasswordInput\n            id={`${id}-password`}\n            data-figma-id=\"e5\"\n            size=\"md\"\n            labelText={passwordLabel}\n            placeholder={passwordPlaceholder}\n            value={password}\n            onChange={(event) => {\n              setPassword(event.target.value);\n              onPasswordChange?.(event.target.value);\n            }}\n          />\n          <div className=\"sign-in-card__remember\">\n            <Checkbox\n              id={`${id}-remember`}\n              data-figma-id=\"e6\"\n              labelText={rememberMeLabel}\n              onChange={(_, { checked }) => {\n                setRememberMe(checked);\n                onRememberMeChange?.(checked);\n              }}\n            />\n          </div>\n          <Button\n            className=\"sign-in-card__submit\"\n            data-figma-id=\"e7\"\n            kind=\"primary\"\n            size=\"md\"\n            type=\"submit\"\n          >\n            {submitLabel}\n          </Button>\n        </form>\n      </div>\n    </section>\n  );\n}\n"
+  }
+ ]
+}

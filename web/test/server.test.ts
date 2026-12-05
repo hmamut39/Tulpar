@@ -80,6 +80,16 @@ describe("web API", () => {
     expect((await fetch(`${server.url}/%2e%2e/src/server.ts`)).status).toBe(404);
   });
 
+  it("serves the home page's sample run: a recorded verified run, all 15 checks, with its code and pictures", async () => {
+    const res = await fetch(`${server.url}/examples/sample-carbon-react.json`);
+    expect(res.headers.get("content-type")).toMatch(/application\/json/);
+    const sample = (await res.json()) as { checks: { id: string; status: string }[]; files: { path: string; content: string }[]; render: string; input: string };
+    expect(sample.checks).toHaveLength(15);
+    expect(sample.checks.every((c) => c.status === "pass")).toBe(true);
+    expect(sample.files[0]!.content).toMatch(/from "@carbon\/react"/);
+    for (const picture of [sample.render, sample.input]) expect((await fetch(`${server.url}${picture}`)).status).toBe(200);
+  });
+
   it("lets browsers reuse what they fetched: assets for ten minutes, pages after asking, unchanged files as 304", async () => {
     const css = await fetch(`${server.url}/style.css`);
     expect(css.headers.get("cache-control")).toBe("public, max-age=600");

@@ -271,6 +271,7 @@ $("change").addEventListener("submit", async (e) => {
     if (res.status === 402) showNotice(data.error, data.upgrade ? "Upgrade to Pro" : "", data.upgrade ? upgrade : null);
     if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
     current = data.id;
+    if (sample) sample.playing = null;
     setBusy(true);
     show("progress");
     $("progressTitle").textContent = `Changing ${$("resultName").textContent}…`;
@@ -327,6 +328,7 @@ $("form").addEventListener("submit", async (e) => {
     }
     if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
     current = data.id;
+    if (sample) sample.playing = null;
     show("progress");
     $("progressTitle").textContent = `Generating ${body.name}…`;
     $("events").innerHTML = "";
@@ -398,6 +400,7 @@ function showResult(job) {
   $("download").hidden = !files.length;
   $("cleanToggle").hidden = !files.length;
   resetFeedback(job.id);
+  $("feedback").hidden = false;
   resetChange(job);
   selectTab("report");
   show("result");
@@ -554,4 +557,63 @@ for (const d of document.querySelectorAll(".example-code")) {
     window.hljs.highlightElement(code);
     code.dataset.done = "1";
   });
+}
+
+// A sample run: a real recorded run (examples/sample-carbon-react.json, from the benchmark of 29 November 2026)
+// replayed in the result panel, so a visitor sees what Tulpar does before signing in. Nothing is sent or charged.
+let sample = null;
+$("sampleRun").addEventListener("click", async () => {
+  current = null; // a job still polling stops drawing over the sample
+  try {
+    sample ??= await fetch("/examples/sample-carbon-react.json").then((r) => (r.ok ? r.json() : Promise.reject(new Error())));
+  } catch {
+    return showError("The sample didn't load. Reload the page to try again.");
+  }
+  const s = sample;
+  const minutes = Math.round(s.seconds / 60);
+  const steps = [
+    "Read the screenshot: a sign-in card",
+    `Wrote ${s.files[0].path} with ${s.project}`,
+    "Building, rendering, testing and checking…",
+    "Checks failed on the first attempt: repairing",
+    "Repairing (attempt 2)",
+    `Wrote ${s.files[0].path}`,
+    "Building, rendering, testing and checking…",
+    `All checks passed: ${s.checks.length} of ${s.checks.length}`,
+  ];
+  show("progress");
+  $("progressTitle").textContent = `Sample: ${s.name}, replayed (the real run took ${minutes} minutes)`;
+  const events = [];
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const token = {};
+  sample.playing = token;
+  for (const text of steps) {
+    events.push({ text });
+    renderStages({ events }, true);
+    $("events").innerHTML = events.map((e) => `<li>${esc(e.text)}</li>`).join("");
+    if (!reduced) await new Promise((done) => setTimeout(done, 900));
+    if (sample.playing !== token) return; // clicked again, or a real job started
+  }
+  showSample(s);
+});
+
+function showSample(s) {
+  $("banner").className = "banner pass";
+  $("banner").textContent = "Verified — every check ran and passed.";
+  $("banner").insertAdjacentHTML("beforeend", `<span class="asked">This is a sample: a real run from ${esc(s.recorded)}, replayed. Sign in to generate your own.</span>`);
+  $("resultName").textContent = s.name;
+  $("meta").textContent = `Sample · ${s.project} · ${s.attempts} attempts · ${fmt(s.tokens)} tokens`;
+  $("checks").innerHTML = s.checks.map((c) => `<li class="pass"><span class="icon">✓</span><div><div class="what">${esc(c.summary)}</div></div></li>`).join("");
+  $("render").src = s.render;
+  document.querySelector('[data-tab="render"]').hidden = false;
+  files = s.files;
+  verifiedFiles = s.files;
+  shownJob = "";
+  $("fileTabs").innerHTML = files.map((f, i) => `<button type="button" data-file="${i}" aria-selected="${i === 0}">${esc(f.path)}</button>`).join("");
+  showFile(0);
+  for (const id of ["download", "cleanToggle", "change", "feedback"]) $(id).hidden = true;
+  $("cleanNote").textContent = "";
+  selectTab("report");
+  show("result");
+  if (window.innerWidth <= 900) $("result").scrollIntoView({ behavior: "smooth", block: "start" });
 }
