@@ -20,8 +20,23 @@ describe.skipIf(!existsSync(join(radix, "node_modules/@radix-ui/themes")))("tulp
     const { code, findings } = await checkCommand(radix, [join(dir, "Card.css")], { quiet: true });
     expect(code).toBe(1);
     expect(findings.map((f) => `${f.kind} ${f.file.split("/").pop()}:${f.line}`).sort()).toEqual(["hard-coded Card.css:2", "hard-coded Card.tsx:4", "invented-token Card.css:4"]);
-    // A real token and a variable the component declares itself are fine.
-    expect(findings.some((f) => /space-3[^3]|card-gap/.test(f.message))).toBe(false);
+    // A real token (line 3) and a variable the component declares and uses itself (lines 5, 6) are fine.
+    expect(findings.filter((f) => f.file.endsWith("Card.css") && [3, 5, 6].includes(f.line ?? 0))).toEqual([]);
+    // Each finding names what to write instead: the exact token, or the nearest one said as nearest.
+    const message = (line: number, file = "Card.css") => findings.find((f) => f.file.endsWith(file) && f.line === line)?.message;
+    expect(message(2)).toBe('hard-coded padding "13px": no token is 13px; the nearest is var(--space-3) (12px)');
+    expect(message(4, "Card.tsx")).toMatch(/^hard-coded textColor "#ff00ff": the nearest design-system colour is var\(--[\w-]+\) \(#[0-9a-f]{6}\)/);
+  });
+
+  it("names the exact token when the design system has the value", async () => {
+    writeFileSync(join(dir, "Exact.tsx"), 'import "./Exact.css";\nexport default function Exact() {\n  return <div className="exact">x</div>;\n}\n');
+    writeFileSync(join(dir, "Exact.css"), ".exact {\n  gap: 12px;\n  font-size: 14px;\n  border-radius: 6px;\n}\n");
+    const { findings } = await checkCommand(radix, [join(dir, "Exact.tsx")], { quiet: true });
+    const byLine = Object.fromEntries(findings.map((f) => [f.line, f.message]));
+    expect(byLine[2]).toBe('hard-coded gap "12px": use var(--space-3) (12px)');
+    expect(byLine[3]).toBe('hard-coded fontSize "14px": use var(--font-size-2) (14px)');
+    // Radix's radius tokens scale at runtime: no fixed value to offer, so no wrong one is offered.
+    expect(byLine[4]).toBe('hard-coded radius "6px": use a design-system token');
   });
 
   it("finds unsafe code a prompt injection would add, on its lines", async () => {

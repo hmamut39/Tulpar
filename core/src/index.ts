@@ -17,7 +17,8 @@ export { evaluate, labelled, MIN_LABELS_FOR_CALIBRATION, type Evaluation, type E
 export { rerank, evaluateRerank, describeFigma, describeCode, type RerankResult, type RerankEvaluation, type RerankOptions } from "./match/rerank.ts";
 export { tokens as nameTokens, normValue, valueOverlap, tokenOverlap, jaroWinkler, commonPrefix } from "./match/text.ts";
 export * from "./verify/types.ts";
-export { verify, visibleText, type Check, type CheckStatus, type VerifyInput, type VerifyReport } from "./verify/verify.ts";
+export { nearestToken, verify, visibleText, type Check, type CheckStatus, type VerifyInput, type VerifyReport } from "./verify/verify.ts";
+export { SUITS as TOKEN_KINDS_FOR, tokenKind, type TokenKind } from "./verify/token-kind.ts";
 export { scanSafety, type SafetyResult, type SourceFile } from "./verify/safety.ts";
 export { findingsOf, type Finding } from "./verify/findings.ts";
 export { injectionNote, scanDesign, type DesignInjection } from "./verify/injection.ts";

@@ -13,7 +13,7 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
-import { scanSafety, type StyleFact } from "@tulpar/core";
+import { nearestColorToken, nearestToken, scanSafety, TOKEN_KINDS_FOR, tokenKind, type StyleFact, type TokenSet } from "@tulpar/core";
 import { loadProject, withAdapter } from "./project.ts";
 
 export interface CheckFinding {
@@ -61,7 +61,7 @@ export async function checkCommand(projectDir: string, files: string[], options:
       }
       if (caps.staticProvenance) {
         const analysis = await host.call("analyze", { ...project.params, entry: rel }).catch(() => undefined);
-        for (const fact of analysis?.literals ?? []) findings.push(literalFinding(fact, root, here));
+        for (const fact of analysis?.literals ?? []) findings.push(literalFinding(fact, root, here, tokens));
       }
       // Invented tokens, in the component and the files beside it that share its name. With a token prefix
       // (--cds-), any unknown name under it; without one (Radix's --space-3), an unknown name in a family the
@@ -76,7 +76,7 @@ export async function checkCommand(projectDir: string, files: string[], options:
             if (known.has(m[1]!) || declared.has(m[1]!)) continue;
             if (!prefix && !families.has(m[1]!.split("-")[0]!)) continue;
             const line = text.slice(0, m.index).split("\n").length;
-            findings.push({ kind: "invented-token", file: here(file), line, message: `--${m[1]} is not a token of the design system` });
+            findings.push({ kind: "invented-token", file: here(file), line, message: `--${m[1]} is not a token of the design system${tokens ? nearestToken(`var(--${m[1]})`, tokens) : ""}` });
           }
         }
       }
@@ -88,14 +88,65 @@ export async function checkCommand(projectDir: string, files: string[], options:
   return { code: unique.length ? 1 : 0, findings: unique };
 }
 
-function literalFinding(fact: StyleFact, root: string, here: (abs: string) => string): CheckFinding {
+function literalFinding(fact: StyleFact, root: string, here: (abs: string) => string, tokens?: TokenSet): CheckFinding {
   const [file, line] = (fact.at ?? "").split(/:(?=\d+$)/);
+  const instead = tokens ? tokenFor(fact, tokens) : undefined;
   return {
     kind: "hard-coded",
     file: file ? here(join(root, file)) : "",
     ...(line && { line: Number(line) }),
-    message: `hard-coded ${fact.property} ${JSON.stringify(fact.written)}: use a design-system token`,
+    message: `hard-coded ${fact.property} ${JSON.stringify(fact.written)}: ${instead ?? "use a design-system token"}`,
   };
+}
+
+/** How code writes a token: its codeRef (var(--cds-spacing-05)), else its name. */
+const writtenAs = (t: { name: string; codeRef?: string }) => t.codeRef ?? t.name;
+
+/**
+ * The token to write instead of a literal: the exact one when the design system has the value, else the nearest of
+ * the kind that suits the property, said as nearest. Undefined when the value can't be read (a keyword, a calc()).
+ */
+export function tokenFor(fact: StyleFact, tokens: TokenSet): string | undefined {
+  const color = colorHex(fact.written);
+  if (color) {
+    const t = nearestColorToken(color, tokens);
+    if (!t) return undefined;
+    const ref = writtenAs(tokens.tokens.find((x) => x.name === t.name) ?? t);
+    return t.distance <= 0.5 ? `use ${ref} (${t.hex})` : `the nearest design-system colour is ${ref} (${t.hex}); use it, or check the colour with your designer`;
+  }
+  const kinds: string[] | undefined = TOKEN_KINDS_FOR[fact.property]?.filter((k) => k !== "color");
+  const px = pixels(fact.written);
+  if (!kinds?.length || px === undefined) return undefined;
+  const candidates = tokens.tokens.flatMap((t) => {
+    const kind = tokenKind(t.name, t.type);
+    const v = t.values.default ?? Object.values(t.values)[0];
+    // A zero token (Radix's radius-full resolves to 0 without its scaling) is never the answer for a value above zero.
+    return kind && kinds.includes(kind) && v?.kind === "dimension" && (v.points > 0 || px === 0) ? [{ t, points: v.points, rank: kinds.indexOf(kind) }] : [];
+  });
+  if (!candidates.length) return undefined;
+  const best = candidates.sort((a, b) => Math.abs(a.points - px) - Math.abs(b.points - px) || a.rank - b.rank)[0]!;
+  const off = Math.abs(best.points - px);
+  // Far off is no suggestion (6px against a 9999px "pill" radius): only a near token is worth naming.
+  if (off > Math.max(4, px * 0.5)) return undefined;
+  const round = (n: number) => Math.round(n * 100) / 100;
+  return off < 0.01 ? `use ${writtenAs(best.t)} (${round(best.points)}px)` : `no token is ${round(px)}px; the nearest is ${writtenAs(best.t)} (${round(best.points)}px)`;
+}
+
+/** #rgb, #rrggbb, #rrggbbaa or rgb()/rgba() as #rrggbb; undefined otherwise. */
+function colorHex(value: string): string | undefined {
+  const v = value.trim().toLowerCase();
+  const h = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(v)?.[1];
+  if (h) return `#${h.length === 3 ? [...h].map((c) => c + c).join("") : h.slice(0, 6)}`;
+  const m = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/.exec(v);
+  return m ? `#${[m[1], m[2], m[3]].map((n) => Math.min(255, Number(n)).toString(16).padStart(2, "0")).join("")}` : undefined;
+}
+
+/** One length in px (12px, 0.75rem, 1em at 16px, or a bare number as React's style objects write it); else undefined. */
+function pixels(value: string): number | undefined {
+  const m = /^(-?\d*\.?\d+)(px|rem|em)?$/.exec(value.trim());
+  if (!m) return undefined;
+  const n = Number(m[1]);
+  return m[2] === "rem" || m[2] === "em" ? n * 16 : n;
 }
 
 function print(findings: CheckFinding[], checked: number, format: "text" | "github" | "json"): void {
