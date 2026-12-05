@@ -14,6 +14,7 @@ Facts used:
   - For AI agents: a hosted MCP server at tulparsi.com/mcp (check, verify, generate, with an account key) and a Claude Code plugin (`/plugin marketplace add hmamut39/Tulpar`, then `/plugin install tulpar@tulpar`) that checks each UI file the agent edits.
   - In pull requests: the GitHub Action marks every finding on its line. Live demo: github.com/hmamut39/Tulpar/pull/8 (an agent's first try fails with every problem named; the fixed version passes against the Figma frame).
   - CI holds a golden gate for 15 projects: a reference card per project must pass, and planted defects (a hard-coded colour, a cookie-stealing call, content written into the markup, a button with no accessible name…) must each fail.
+- 5 Dec 2026: tulparsi.com/check checks pasted code (yours or an agent's) against a design system for free and names the token to use ("padding 13px: no token is 13px; the nearest is var(--space-3) (12px)"); the same suggestions reach VS Code, the Action and MCP. The home page has "Watch a sample run" (a real verified run replayed, no sign-in). Results can be shared at a private link with their checks, render and code.
 - Surfaces: web page, CLI, VS Code extension (also Cursor, Windsurf, VSCodium), MCP server (local, or hosted at tulparsi.com/mcp), Claude Code plugin, GitHub Action, Figma plugin (once published).
 
 ---
@@ -41,6 +42,8 @@ Paste a Figma frame or a screenshot. Tulpar writes the component with your team'
 > The benchmark is public, failures included: tulparsi.com/benchmark
 >
 > Then ask for changes in words ("make the button full width"), and they're checked again. It's on the web, in VS Code and Cursor, in pull requests as a GitHub Action, for AI coding agents as a hosted MCP server and a Claude Code plugin, and as a Figma plugin.
+>
+> Not ready to generate? Watch a sample run on the home page, or paste code you already have into tulparsi.com/check: it names every hard-coded value and the token to use instead, free.
 >
 > Free trial with no card. I'd love to hear where it gets your design system wrong.
 
@@ -81,6 +84,8 @@ Paste a Figma frame or a screenshot. Tulpar writes the component with your team'
 >
 > Adapters: React, Vue, Angular, Svelte, Web Components, Flutter, Blazor (C#), Leptos (Rust), Jetpack Compose (Kotlin), Vaadin (Java). Built-in examples: Carbon, MUI, Chakra, Radix, shadcn/ui, PrimeNG, Element Plus, Shoelace, Material 3, MudBlazor, Fluent UI Blazor, Thaw and Vaadin, or any design system on npm.
 >
+> Code you already have, or an agent wrote, can be checked free at https://tulparsi.com/check: each hard-coded value comes back with the exact token to use, or the nearest one when the design system has none.
+>
 > Free trial with no card: https://tulparsi.com. I'm the only developer. I'd especially like to hear about design systems it handles badly.
 
 ---
@@ -109,6 +114,8 @@ Paste a Figma frame or a screenshot. Tulpar writes the component with your team'
 > The benchmark is public, failures included: tulparsi.com/benchmark
 >
 > React, Vue, Angular, Svelte, Web Components, Flutter, Blazor (C#), Leptos (Rust), Kotlin and Java, with Carbon, MUI, shadcn/ui, Radix, PrimeNG, Element Plus, MudBlazor, Fluent UI and more. On the web, in VS Code, in Figma, in pull requests, and for AI coding agents through MCP and a Claude Code plugin.
+>
+> Already have code? Check it free: tulparsi.com/check
 >
 > Free trial, no card: tulparsi.com
 >
