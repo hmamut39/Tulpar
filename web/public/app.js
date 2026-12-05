@@ -545,3 +545,13 @@ function showPageOption() {
 for (const r of document.querySelectorAll('input[name="mode"]')) r.addEventListener("change", showPageOption);
 $("framework").addEventListener("change", showPageOption);
 showPageOption();
+
+// The real-results gallery: its code is coloured when first opened (highlight.js has loaded by then).
+for (const d of document.querySelectorAll(".example-code")) {
+  d.addEventListener("toggle", () => {
+    const code = d.querySelector("code");
+    if (!d.open || !code || code.dataset.done || !window.hljs) return;
+    window.hljs.highlightElement(code);
+    code.dataset.done = "1";
+  });
+}

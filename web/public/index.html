@@ -63,7 +63,7 @@
     <p class="lede">A Figma frame or a screenshot becomes a component built from <strong>your</strong> design system, then built, rendered, tested and compared with the design before you see it.</p>
     <div class="hero-cta">
       <a class="btn-hero" href="#form">Generate a component<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      <a class="btn-ghost" href="/benchmark">See the benchmark<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="btn-ghost" href="#results">See real results<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
     </div>
     <ul class="stacks" id="stacks" aria-label="Supported frameworks"></ul>
     <dl class="facts">
@@ -288,6 +288,368 @@
   </section>
 </main>
 
+<section class="examples" id="results" aria-labelledby="results-title">
+  <p class="eyebrow">Real results</p>
+  <h2 id="results-title">One screenshot, two design systems, both verified.</h2>
+  <p class="lede">The same sign-in screenshot, given to Tulpar twice. Each time it wrote the form with that team's own components and tokens, then built it, rendered it and checked it before anyone saw it. These are those renders and that code, as Tulpar delivered them.</p>
+  <div class="example-grid">
+      <figure class="example input">
+        <img src="/examples/signin-screenshot.png" alt="The input: a screenshot of a sign-in card" width="361" height="361" loading="lazy">
+        <figcaption><b>The input</b><span>A screenshot of a sign-in card</span></figcaption>
+      </figure>
+      <figure class="example">
+        <img src="/examples/carbon-react-signin.png" alt="The sign-in card built with IBM Carbon in React" width="361" height="361" loading="lazy">
+        <figcaption><b>IBM Carbon · React</b><span>TextInput, PasswordInput, Checkbox, Button</span></figcaption>
+        <p class="example-checks">✓ Verified · all 15 checks passed</p>
+        <details class="example-code"><summary>See the code: SignInCard.tsx</summary><pre><code class="language-typescript">import { useId, useState, type FormEvent } from "react";
+import { Button, Checkbox, PasswordInput, TextInput } from "@carbon/react";
+import "./SignInCard.css";
+
+export interface SignInValues {
+  email: string;
+  password: string;
+  rememberMe: boolean;
+}
+
+export interface SignInCardProps {
+  title?: string;
+  description?: string;
+  emailLabel?: string;
+  emailPlaceholder?: string;
+  passwordLabel?: string;
+  passwordPlaceholder?: string;
+  rememberMeLabel?: string;
+  submitLabel?: string;
+  onEmailChange?: (email: string) =&gt; void;
+  onPasswordChange?: (password: string) =&gt; void;
+  onRememberMeChange?: (rememberMe: boolean) =&gt; void;
+  onSubmit?: (values: SignInValues) =&gt; void;
+}
+
+export default function SignInCard({
+  title = "Sign in",
+  description = "Use your work email to continue.",
+  emailLabel = "Email",
+  emailPlaceholder = "name@company.com",
+  passwordLabel = "Password",
+  passwordPlaceholder = "••••••••",
+  rememberMeLabel = "Remember me",
+  submitLabel = "Sign in",
+  onEmailChange,
+  onPasswordChange,
+  onRememberMeChange,
+  onSubmit,
+}: SignInCardProps = {}) {
+  const id = useId();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
+
+  function handleSubmit(event: FormEvent&lt;HTMLFormElement&gt;) {
+    event.preventDefault();
+    onSubmit?.({ email, password, rememberMe });
+  }
+
+  return (
+    &lt;section
+      className="sign-in-card"
+      data-figma-id="screenshot"
+      aria-labelledby={`${id}-title`}
+    &gt;
+      &lt;div className="sign-in-card__container" data-figma-id="e1"&gt;
+        &lt;header className="sign-in-card__header"&gt;
+          &lt;h1
+            id={`${id}-title`}
+            className="sign-in-card__title"
+            data-figma-id="e2"
+          &gt;
+            {title}
+          &lt;/h1&gt;
+          &lt;p className="sign-in-card__description" data-figma-id="e3"&gt;
+            {description}
+          &lt;/p&gt;
+        &lt;/header&gt;
+        &lt;form className="sign-in-card__form" onSubmit={handleSubmit}&gt;
+          &lt;TextInput
+            id={`${id}-email`}
+            data-figma-id="e4"
+            size="md"
+            labelText={emailLabel}
+            placeholder={emailPlaceholder}
+            value={email}
+            onChange={(event) =&gt; {
+              setEmail(event.target.value);
+              onEmailChange?.(event.target.value);
+            }}
+          /&gt;
+          &lt;PasswordInput
+            id={`${id}-password`}
+            data-figma-id="e5"
+            size="md"
+            labelText={passwordLabel}
+            placeholder={passwordPlaceholder}
+            value={password}
+            onChange={(event) =&gt; {
+              setPassword(event.target.value);
+              onPasswordChange?.(event.target.value);
+            }}
+          /&gt;
+          &lt;div className="sign-in-card__remember"&gt;
+            &lt;Checkbox
+              id={`${id}-remember`}
+              data-figma-id="e6"
+              labelText={rememberMeLabel}
+              onChange={(_, { checked }) =&gt; {
+                setRememberMe(checked);
+                onRememberMeChange?.(checked);
+              }}
+            /&gt;
+          &lt;/div&gt;
+          &lt;Button
+            className="sign-in-card__submit"
+            data-figma-id="e7"
+            kind="primary"
+            size="md"
+            type="submit"
+          &gt;
+            {submitLabel}
+          &lt;/Button&gt;
+        &lt;/form&gt;
+      &lt;/div&gt;
+    &lt;/section&gt;
+  );
+}
+</code></pre></details>
+      </figure>
+      <figure class="example">
+        <img src="/examples/element-plus-signin.png" alt="The sign-in card built with Element Plus in Vue" width="361" height="361" loading="lazy">
+        <figcaption><b>Element Plus · Vue</b><span>ElForm, ElInput, ElCheckbox, ElButton</span></figcaption>
+        <p class="example-checks">✓ Verified · all 15 checks passed</p>
+        <details class="example-code"><summary>See the code: SignInCard.vue</summary><pre><code class="language-xml">&lt;script setup lang="ts"&gt;
+import { reactive, useId, watch } from "vue";
+import {
+  ElButton,
+  ElCheckbox,
+  ElForm,
+  ElFormItem,
+  ElInput,
+} from "element-plus";
+
+interface Credentials {
+  email: string;
+  password: string;
+  rememberMe: boolean;
+}
+
+interface Props {
+  title?: string;
+  description?: string;
+  emailLabel?: string;
+  passwordLabel?: string;
+  emailPlaceholder?: string;
+  passwordPlaceholder?: string;
+  rememberLabel?: string;
+  submitLabel?: string;
+  email?: string;
+  password?: string;
+  rememberMe?: boolean;
+}
+
+const props = withDefaults(defineProps&lt;Props&gt;(), {
+  title: "Sign in",
+  description: "Use your work email to continue.",
+  emailLabel: "Email",
+  passwordLabel: "Password",
+  emailPlaceholder: "name@company.com",
+  passwordPlaceholder: "••••••••",
+  rememberLabel: "Remember me",
+  submitLabel: "Sign in",
+  email: "",
+  password: "",
+  rememberMe: false,
+});
+
+const emit = defineEmits&lt;{
+  submit: [credentials: Credentials];
+  "update:email": [value: string];
+  "update:password": [value: string];
+  "update:rememberMe": [value: boolean];
+}&gt;();
+
+const id = useId();
+const titleId = `${id}-title`;
+const emailId = `${id}-email`;
+const passwordId = `${id}-password`;
+const form = reactive&lt;Credentials&gt;({
+  email: props.email,
+  password: props.password,
+  rememberMe: props.rememberMe,
+});
+
+watch(
+  () =&gt; props.email,
+  (value) =&gt; {
+    form.email = value;
+  },
+);
+watch(
+  () =&gt; props.password,
+  (value) =&gt; {
+    form.password = value;
+  },
+);
+watch(
+  () =&gt; props.rememberMe,
+  (value) =&gt; {
+    form.rememberMe = value;
+  },
+);
+
+function submit() {
+  emit("submit", { ...form });
+}
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;section data-figma-id="screenshot" :aria-labelledby="titleId"&gt;
+    &lt;div class="card" data-figma-id="e1"&gt;
+      &lt;header class="intro"&gt;
+        &lt;h1 :id="titleId" data-figma-id="e2"&gt;{{ props.title }}&lt;/h1&gt;
+        &lt;p data-figma-id="e3"&gt;{{ props.description }}&lt;/p&gt;
+      &lt;/header&gt;
+
+      &lt;ElForm
+        data-figma-id="e4"
+        label-position="top"
+        :model="form"
+        @submit.prevent="submit"
+      &gt;
+        &lt;ElFormItem
+          data-figma-id="e5"
+          label-position="top"
+          :label="props.emailLabel"
+          :for="emailId"
+        &gt;
+          &lt;ElInput
+            :id="emailId"
+            v-model="form.email"
+            data-figma-id="e6"
+            size="large"
+            type="email"
+            autocomplete="username"
+            :placeholder="props.emailPlaceholder"
+            @update:model-value="emit('update:email', String($event ?? ''))"
+          /&gt;
+        &lt;/ElFormItem&gt;
+
+        &lt;ElFormItem
+          data-figma-id="e7"
+          label-position="top"
+          :label="props.passwordLabel"
+          :for="passwordId"
+        &gt;
+          &lt;ElInput
+            :id="passwordId"
+            v-model="form.password"
+            data-figma-id="e8"
+            size="large"
+            type="password"
+            autocomplete="current-password"
+            :placeholder="props.passwordPlaceholder"
+            @update:model-value="emit('update:password', String($event ?? ''))"
+          /&gt;
+        &lt;/ElFormItem&gt;
+
+        &lt;div&gt;
+          &lt;ElCheckbox
+            v-model="form.rememberMe"
+            data-figma-id="e9"
+            :checked="false"
+            :disabled="false"
+            @update:model-value="emit('update:rememberMe', Boolean($event))"
+          &gt;
+            {{ props.rememberLabel }}
+          &lt;/ElCheckbox&gt;
+        &lt;/div&gt;
+        &lt;div class="submit-row"&gt;
+          &lt;ElButton
+            data-figma-id="e10"
+            type="primary"
+            size="large"
+            native-type="submit"
+          &gt;
+            {{ props.submitLabel }}
+          &lt;/ElButton&gt;
+        &lt;/div&gt;
+      &lt;/ElForm&gt;
+    &lt;/div&gt;
+  &lt;/section&gt;
+&lt;/template&gt;
+
+&lt;style scoped&gt;
+.card {
+  padding: var(--el-menu-base-level-padding, 20px);
+  background: var(--el-bg-color, #ffffff);
+  border-radius: var(--el-border-radius-base, 4px);
+  font-size: var(--el-font-size-base, 14px);
+  line-height: var(--el-font-line-height-primary, 24px);
+  font-weight: inherit;
+  --el-form-label-font-size: var(--el-font-size-small, 13px);
+  --el-checkbox-font-size: var(--el-font-size-small, 13px);
+}
+
+.intro {
+  margin-bottom: var(--el-menu-level-padding, 20px);
+}
+
+.intro h1 {
+  margin: 0;
+  font-size: var(--el-font-size-extra-large, 20px);
+  line-height: var(--el-font-line-height-primary, 24px);
+  font-weight: inherit;
+}
+
+.intro p {
+  margin: 0;
+  font-size: var(--el-font-size-small, 13px);
+  line-height: var(--el-font-line-height-primary, 24px);
+  font-weight: inherit;
+}
+
+.submit-row {
+  display: grid;
+  --el-button-bg-color: var(--el-color-primary-dark-2, #337ecc);
+  --el-button-border-color: var(--el-color-primary-dark-2, #337ecc);
+}
+
+.submit-row &gt; :deep(button) {
+  --el-button-bg-color: var(--el-color-primary-dark-2, #337ecc);
+  --el-button-border-color: var(--el-color-primary-dark-2, #337ecc);
+}
+&lt;/style&gt;
+</code></pre></details>
+      </figure>
+  </div>
+</section>
+
+
+
+<section class="why" id="why" aria-labelledby="why-title">
+  <p class="eyebrow">Why Tulpar</p>
+  <h2 id="why-title">Your AI agent writes UI. Tulpar proves it matches.</h2>
+  <p class="lede">Figma's MCP gives coding agents the design, and they write good-looking code from it. On their own they don't build it, render it and hold it against the design and your design system. That last step is what Tulpar does, for code it writes and for code your agent writes.</p>
+  <div class="why-table" role="table" aria-label="An AI agent with Figma's MCP compared with Tulpar">
+    <div class="why-row why-head" role="row"><span role="columnheader"></span><span role="columnheader">AI agent + Figma's MCP, on its own</span><span role="columnheader">Tulpar</span></div>
+    <div class="why-row" role="row"><span role="rowheader">Reads the Figma design</span><span role="cell" class="agent yes">✓</span><span role="cell" class="tulpar yes">✓</span></div>
+    <div class="why-row" role="row"><span role="rowheader">Writes the code</span><span role="cell" class="agent yes">✓</span><span role="cell" class="tulpar yes">✓ with your design system's own components and tokens</span></div>
+    <div class="why-row" role="row"><span role="rowheader">Builds and renders it before you see it</span><span role="cell" class="agent no">–</span><span role="cell" class="tulpar yes">✓ in an isolated sandbox</span></div>
+    <div class="why-row" role="row"><span role="rowheader">Compares it with the design: layout, text, typeface, pixels</span><span role="cell" class="agent no">–</span><span role="cell" class="tulpar yes">✓ element by element</span></div>
+    <div class="why-row" role="row"><span role="rowheader">Catches hard-coded colours, look-alike components and invented tokens</span><span role="cell" class="agent no">–</span><span role="cell" class="tulpar yes">✓</span></div>
+    <div class="why-row" role="row"><span role="rowheader">Runs its tests, checks focus states and WCAG A/AA</span><span role="cell" class="agent no">–</span><span role="cell" class="tulpar yes">✓</span></div>
+    <div class="why-row" role="row"><span role="rowheader">Says exactly what to fix (the element, the token)</span><span role="cell" class="agent no">–</span><span role="cell" class="tulpar yes">✓ and repairs it</span></div>
+  </div>
+  <p class="why-agent">Already using Claude Code, Cursor or another agent? Tulpar is a tool it can call: after each edit it checks the component, and before it says "done" it verifies it against the frame. Checks and verifications don't use your generations. <a href="/connect?app=mcp">Connect your agent</a></p>
+</section>
 
 <footer class="foot">Tulpar never says something is right unless it has checked. Where it can't check, it says so.<br><span class="credit">Created by <a href="/about">Mamuti Aishan (Hasan)</a> · <a href="/about">About</a> · <a href="/benchmark">Benchmark</a> · <a href="/pricing">Pricing</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/security">Security</a> · <a href="/refunds">Refunds</a></span></footer>
 <script src="/vendor/highlight.min.js" defer></script>

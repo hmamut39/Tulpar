@@ -618,3 +618,33 @@ h1, h2, h3 { text-wrap: balance; }
 @media (max-width: 560px) { .nav-links { margin-left: auto; } }
 /* "Sign in" and "with GitHub" are two flex items: the button's gap is their space, one gap, not two. */
 .btn-github .btn-long { margin-left: -3px; }
+
+/* Real results on the home page: the input, then what Tulpar built with two design systems, with the code. */
+.examples { max-width: 1160px; margin: 0 auto; padding: 56px 20px 24px; }
+.examples h2 { margin: 10px 0 0; font: 700 clamp(26px, 3.4vw, 38px)/1.1 var(--font-display); letter-spacing: -0.02em; }
+.examples .lede { max-width: 720px; }
+.example-grid { margin-top: 28px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.example { margin: 0; padding: 14px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); min-width: 0; }
+.example img { display: block; width: 100%; height: auto; border-radius: 10px; background: #ffffff; box-shadow: 0 0 0 1px var(--line); }
+.example figcaption { display: grid; gap: 2px; margin-top: 12px; }
+.example figcaption span { color: var(--muted); font-size: 13px; }
+.example.input { background: transparent; box-shadow: none; border: 2px dashed var(--line); }
+.example-checks { margin: 10px 0 0; display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--accent); background: var(--accent-soft); }
+.example-code { margin-top: 10px; }
+.example-code summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--accent); }
+.example-code pre { margin: 10px 0 0; max-height: 360px; overflow: auto; padding: 12px; border-radius: 10px; background: var(--code-bg); color: var(--cloud); font: 12px/1.55 var(--font-mono); }
+@media (max-width: 900px) { .example-grid { grid-template-columns: minmax(0, 1fr); } .example img { max-width: 420px; } }
+
+/* Why Tulpar: an honest comparison with an AI agent and Figma's MCP on their own. */
+.why { max-width: 1160px; margin: 0 auto; padding: 40px 20px 56px; }
+.why h2 { margin: 10px 0 0; font: 700 clamp(26px, 3.4vw, 38px)/1.1 var(--font-display); letter-spacing: -0.02em; }
+.why .lede { max-width: 760px; }
+.why-table { margin-top: 26px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+.why-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px; padding: 13px 20px; border-top: 1px solid var(--line); font-size: 14.5px; }
+.why-row:first-child { border-top: 0; }
+.why-head { font-weight: 700; font-size: 13px; color: var(--text); background: color-mix(in srgb, var(--accent-soft) 50%, transparent); }
+.why-row .yes { color: var(--accent); font-weight: 600; }
+.why-row .no { color: var(--muted); }
+.why-agent { margin: 18px 0 0; max-width: 760px; color: var(--muted); }
+.why-agent a { color: var(--accent); font-weight: 600; }
+@media (max-width: 640px) { .why-row { grid-template-columns: minmax(0, 1fr); gap: 4px; } .why-head { display: none; } .why-row .agent::before { content: "Agent alone: "; color: var(--muted); font-weight: 500; } .why-row .tulpar::before { content: "Tulpar: "; color: var(--muted); font-weight: 500; } }
