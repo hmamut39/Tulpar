@@ -84,6 +84,10 @@ export default defineConfig({
   // look: found mid-run, they would be optimized late and the page reloaded with a second React.
   ${Object.keys(aliases).length || o.optimize?.length ? `optimizeDeps: { include: ${JSON.stringify([...Object.keys(aliases), ...(o.optimize ?? [])])} },` : ""}
   test: {
+    // Vitest's module cache lives in the workspace's node_modules, shared by every run: two runs at once (two
+    // projects checked side by side) cleared and wrote it together (ENOTEMPTY). Each generated test runs once, so no
+    // cache is kept, and nothing of one run's code is kept for another.
+    fsModuleCache: false,
     globals: true,
     include: [${JSON.stringify(o.testFile.replace(/\\/g, "/"))}],
     ${o.setupFiles?.length ? `setupFiles: ${JSON.stringify(o.setupFiles)},` : ""}
