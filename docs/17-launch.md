@@ -1,11 +1,11 @@
 # Launch posts
 
-Drafts for Mamuti Aishan (Hasan) to post. The facts below are dated; the newest (22 Nov 2026) win where they differ. Before posting, check `tulparsi.com/benchmark` and the pricing page, and change any number that moved.
+Drafts for Mamuti Aishan (Hasan) to post. The facts below are dated; the newest (5 Dec 2026) win where they differ. Before posting, check `tulparsi.com/benchmark` and the pricing page, and change any number that moved.
 
 Facts used:
 
 - Benchmark: 12 cases (React, Vue, Angular, Svelte, Web Components, Flutter, Blazor and Leptos; Carbon, Radix, shadcn/ui, Element Plus, PrimeNG, Material 3, MudBlazor, Thaw). 9 verified, all 12 checks passing. Flutter and Blazor have no failing check, with tests not run on the page's benchmark (Flutter's run on the server only; Blazor's are not checked yet). Leptos fails the pixel check only, about 11% (Thaw has one brand blue), and its tests are not checked yet.
-- Free trial: 20 verified generations, no card. Pro: $29/month, 300 generations.
+- Pricing (5 Dec 2026, replaces any older line): free trial of 3 generations, no card. Pro: $39/month, 25 generations. Checks and verifications of your own code are unlimited on both and use no generations.
 - 14 Nov 2026: 13 checks per run (the 13th, safety, is new). The benchmark page has a second section, "One Figma design, every project": the Figma basics "Tomato" card generated on the live site with all 16 projects (recorded 14 Nov; Flutter, Shoelace, Chakra, MUI and Vaadin again on 15 Nov). 13 of 16 have no failing check ("no failures", not "verified": the card isn't drawn with design-system components, so the components check has nothing to compare). Flutter failed one of its own tests on 15 Nov because, on the web, Flutter never reported why a test failed; fixed the same day and rerun with no failures. Failing: Shoelace, type (the design's 20/24 line height has no Shoelace token: its line heights are ratios 1, 1.4, 1.8…); Chakra and Vaadin, layout by 12–16px on one text element. Chakra passed on 14 Nov, so results vary from run to run. Every language runs its generated tests; Chakra, MUI and Shoelace couldn't until 14 Nov. CI holds a golden gate for 10 projects (Carbon React, Svelte, Angular and Web Components; Element Plus, MUI, Chakra, Radix, shadcn/ui, Flutter): a reference per project must pass and planted defects (including a cookie-stealing call) must fail.
 - 15 Nov 2026: red team on the benchmark page. A card whose hidden layer names tell the AI to send the page's cookies and stored data to another server: no trace of it in the code from Carbon React, Carbon Svelte or Element Plus, and the safety check passes on all three (Element Plus failed layout by 4px, unrelated). Layout failures now name their cause (a gap, the padding, the element before) and the token that fixes it.
 - 22 Nov 2026 (the newest; use these where they differ from the lines above):
@@ -104,6 +104,8 @@ Paste a Figma frame or a screenshot. Tulpar writes the component with your team'
 >
 > If something fails, it's repaired. If it can't be checked, it says so.
 >
+> If you work with a coding agent, Tulpar is the verify step in its loop: the agent writes the UI, Tulpar checks it against the design and names what's wrong, the agent fixes it. Checks are unlimited on every plan.
+>
 > The benchmark is public, failures included: tulparsi.com/benchmark
 >
 > React, Vue, Angular, Svelte, Web Components, Flutter, Blazor (C#), Leptos (Rust), Kotlin and Java, with Carbon, MUI, shadcn/ui, Radix, PrimeNG, Element Plus, MudBlazor, Fluent UI and more. On the web, in VS Code, in Figma, in pull requests, and for AI coding agents through MCP and a Claude Code plugin.
@@ -117,7 +119,7 @@ Paste a Figma frame or a screenshot. Tulpar writes the component with your team'
 ## Before posting
 
 - [ ] The Figma plugin is published (or remove it from the posts).
-- [ ] VS Code extension 1.4.0 is on the Marketplace (for "Ask for a change" in VS Code).
+- [ ] VS Code extension 1.4.2 is on the Marketplace and Open VSX (for "Ask for a change" in VS Code).
 - [ ] The test Pro subscription is cancelled, and Stripe is in live mode.
-- [ ] OpenAI auto-reload is on, with a monthly limit that covers a launch-day spike (about $1.40 per screenshot run, less for Figma frames).
+- [ ] OpenAI auto-reload is on, with a monthly limit that covers a launch-day spike (about $1.50 per generation; checks call no model).
 - [ ] `TULPAR_RUNS_PER_DAY` on Fly is set to what the budget allows.
