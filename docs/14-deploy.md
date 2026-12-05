@@ -11,7 +11,7 @@ do the steps marked **you**: each one needs an account, a payment card or a secr
 | **Refuses to start** with `NODE_ENV=production` and no codes | An open page by accident is a bill by accident. `TULPAR_PUBLIC=1` opens it on purpose. |
 | **Daily cap** for the whole server (`TULPAR_RUNS_PER_DAY`, default 100) and a queue limit (20) | Bounds the OpenAI cost per day, whatever happens. Each visitor also has an hourly limit (`TULPAR_RUNS_PER_HOUR`, default 10). |
 | **Trusted proxy only** (`TULPAR_TRUST_PROXY=1`) | Otherwise anyone could fake `X-Forwarded-For` to escape the per-visitor limit. Behind the proxy, the last entry (the one the proxy added) is used. |
-| **Security headers** | CSP (own files and Google Fonts only), no framing, no referrer, HSTS in production. |
+| **Security headers** | CSP (own files only, fonts included), no framing, no referrer, HSTS in production. |
 | **`/healthz`** | For the platform's health checks and the Docker `HEALTHCHECK`. |
 | **Graceful shutdown** | On a deploy (SIGTERM), the server stops taking requests and lets the running generation finish (up to 2 minutes). |
 | **One JSON log line per job** | Project, source (Figma, screenshot or both), status, attempts, tokens, time, invite. Never the Figma token, the image, the code or the files. Enough to see who uses it and what it costs. |

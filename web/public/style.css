@@ -1,5 +1,12 @@
 /* Tulpar — five colours: Ink, Slate, Cloud, Indigo, Rose. White is used for surfaces only;
    every other shade is a tint of these five (color-mix). */
+
+/* Fonts, served from this site (SIL Open Font License; the licences are in /fonts). Each file is the variable
+   font's Latin set. */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/fonts/inter.woff2") format("woff2"); }
+@font-face { font-family: "Bricolage Grotesque"; font-style: normal; font-weight: 600 800; font-display: swap; src: url("/fonts/bricolage-grotesque.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400 500; font-display: swap; src: url("/fonts/jetbrains-mono.woff2") format("woff2"); }
+
 :root {
   --ink: #0f172a;
   --slate: #64748b;

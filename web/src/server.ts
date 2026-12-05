@@ -933,12 +933,12 @@ function clientId(req: IncomingMessage, trustProxy: boolean): string {
   return forwarded || req.socket.remoteAddress || "unknown";
 }
 
-// The page loads only its own files and Google Fonts; generated code never runs in it.
+// The page loads only its own files (fonts included); generated code never runs in it.
 const CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self' https://fonts.googleapis.com",
-  "font-src https://fonts.gstatic.com",
+  "style-src 'self'",
+  "font-src 'self'",
   "img-src 'self' blob: data:",
   "connect-src 'self'",
   "frame-ancestors 'none'",
@@ -955,7 +955,7 @@ function securityHeaders(res: ServerResponse): void {
   if (process.env.NODE_ENV === "production") res.setHeader("strict-transport-security", "max-age=31536000; includeSubDomains");
 }
 
-const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml; charset=utf-8", ".json": "application/json; charset=utf-8" };
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml; charset=utf-8", ".json": "application/json; charset=utf-8", ".woff2": "font/woff2" };
 
 async function serveStatic(res: ServerResponse, dir: string, path: string, headOnly = false, ifNoneMatch?: string): Promise<void> {
   const file = resolve(dir, `.${decodeURIComponent(path)}`);

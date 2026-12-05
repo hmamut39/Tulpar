@@ -234,7 +234,18 @@ describe("hosting rules", () => {
     expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     expect(page.headers.get("x-frame-options")).toBe("DENY");
     expect(page.headers.get("referrer-policy")).toBe("no-referrer");
-    const head = await fetch(`${hosted.url}/`, { method: "HEAD" });
+    // Fonts come from this site, so no visitor's address goes to a font host.
+    const csp = page.headers.get("content-security-policy")!;
+    expect(csp).toContain("font-src 'self'");
+    expect(csp).not.toMatch(/googleapis|gstatic/);
+    expect(await page.text()).not.toMatch(/fonts\.googleapis|fonts\.gstatic/);
+    for (const font of ["inter", "bricolage-grotesque", "jetbrains-mono"]) {
+      const res = await fetch(`${hosted.url}/fonts/${font}.woff2`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("font/woff2");
+      expect(Buffer.from(await res.arrayBuffer()).subarray(0, 4).toString()).toBe("wOF2");
+    }
+    const head =await fetch(`${hosted.url}/`, { method: "HEAD" });
     expect(head.status).toBe(200);
     expect(head.headers.get("content-type")).toMatch(/text\/html/);
   });
