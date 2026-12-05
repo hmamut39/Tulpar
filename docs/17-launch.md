@@ -119,6 +119,7 @@ Paste a Figma frame or a screenshot. Tulpar writes the component with your team'
 ## Before posting
 
 - [ ] The Figma plugin is published (or remove it from the posts).
+- [ ] The demo video is recorded (plan: docs/20-demo-video.md) and in the Product Hunt gallery.
 - [ ] VS Code extension 1.4.2 is on the Marketplace and Open VSX (for "Ask for a change" in VS Code).
 - [ ] The test Pro subscription is cancelled, and Stripe is in live mode.
 - [ ] OpenAI auto-reload is on, with a monthly limit that covers a launch-day spike (about $1.50 per generation; checks call no model).
