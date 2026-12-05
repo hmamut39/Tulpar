@@ -21,7 +21,7 @@
 //   reaching the model; invite codes still work and are not counted (owner, testers).
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
@@ -715,7 +715,7 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
         return res.end(zip);
       }
 
-      if (req.method === "GET" || req.method === "HEAD") return serveStatic(res, publicDir, PAGES[path] ?? path, req.method === "HEAD");
+      if (req.method === "GET" || req.method === "HEAD") return serveStatic(res, publicDir, PAGES[path] ?? path, req.method === "HEAD", req.headers["if-none-match"]);
       return json(res, 404, { error: "Not found." });
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 500;
@@ -873,7 +873,7 @@ function securityHeaders(res: ServerResponse): void {
 
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml; charset=utf-8" };
 
-async function serveStatic(res: ServerResponse, dir: string, path: string, headOnly = false): Promise<void> {
+async function serveStatic(res: ServerResponse, dir: string, path: string, headOnly = false, ifNoneMatch?: string): Promise<void> {
   const file = resolve(dir, `.${decodeURIComponent(path)}`);
   if (!file.startsWith(dir) || !existsSync(file) || !TYPES[extname(file)]) {
     // A page address that leads nowhere gets the site's own page saying so; an API or a file keeps the JSON answer.
@@ -883,7 +883,17 @@ async function serveStatic(res: ServerResponse, dir: string, path: string, headO
     res.end(headOnly ? undefined : await readFile(join(dir, "404.html")));
     return;
   }
-  res.writeHead(200, { "content-type": TYPES[extname(file)]!, "x-content-type-options": "nosniff" });
+  // Browsers keep what they fetched: pages are asked about again each time (a 304 when unchanged), styles, scripts and
+  // pictures are reused for ten minutes, then asked about. A deploy reaches everyone within ten minutes.
+  const s = statSync(file);
+  const etag = `W/"${s.size.toString(36)}-${Math.floor(s.mtimeMs).toString(36)}"`;
+  const cache = extname(file) === ".html" ? "no-cache" : "public, max-age=600";
+  if (ifNoneMatch === etag) {
+    res.writeHead(304, { etag, "cache-control": cache });
+    res.end();
+    return;
+  }
+  res.writeHead(200, { "content-type": TYPES[extname(file)]!, "x-content-type-options": "nosniff", etag, "cache-control": cache });
   res.end(headOnly ? undefined : await readFile(file));
 }
 

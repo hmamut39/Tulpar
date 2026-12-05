@@ -80,6 +80,16 @@ describe("web API", () => {
     expect((await fetch(`${server.url}/%2e%2e/src/server.ts`)).status).toBe(404);
   });
 
+  it("lets browsers reuse what they fetched: assets for ten minutes, pages after asking, unchanged files as 304", async () => {
+    const css = await fetch(`${server.url}/style.css`);
+    expect(css.headers.get("cache-control")).toBe("public, max-age=600");
+    const etag = css.headers.get("etag")!;
+    expect(etag).toMatch(/^W\/"/);
+    const again = await fetch(`${server.url}/style.css`, { headers: { "if-none-match": etag } });
+    expect(again.status).toBe(304);
+    expect((await fetch(`${server.url}/`)).headers.get("cache-control")).toBe("no-cache");
+  });
+
   it("answers a page address that leads nowhere with its own page, and an API one with JSON", async () => {
     const page = await fetch(`${server.url}/no-such-page`);
     expect(page.status).toBe(404);
