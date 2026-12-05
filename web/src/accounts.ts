@@ -170,6 +170,14 @@ export class Accounts {
         created_at TEXT NOT NULL,
         last_used TEXT
       );
+      CREATE TABLE IF NOT EXISTS shares (
+        id TEXT PRIMARY KEY,
+        account INTEGER NOT NULL REFERENCES accounts (id),
+        job TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL,
+        data TEXT NOT NULL,
+        png BLOB
+      );
     `);
     // How many generations an open run charged (a page charges one per section and one for itself); databases
     // made before pages have the table without it.
@@ -435,6 +443,35 @@ export class Accounts {
   /** Signs every app out of the account. */
   revokeTokens(accountId: number): number {
     return Number(this.#db.prepare("DELETE FROM api_tokens WHERE account = ?").run(accountId).changes);
+  }
+
+  /**
+   * A result kept at a link of its own, for its owner to show someone: the same job shared again gets the same link.
+   * The id is random and unguessable; only someone given the link can open it.
+   */
+  createShare(accountId: number, job: string, data: unknown, png?: Buffer): string {
+    const existing = this.#db.prepare("SELECT id FROM shares WHERE job = ?").get(job) as { id: string } | undefined;
+    if (existing) return existing.id;
+    const id = randomBytes(12).toString("base64url");
+    this.#db.prepare("INSERT INTO shares (id, account, job, created_at, data, png) VALUES (?, ?, ?, ?, ?, ?)").run(id, accountId, job, new Date().toISOString(), JSON.stringify(data), png ?? null);
+    return id;
+  }
+
+  /** A shared result, or undefined (never shared, or no longer). */
+  share(id: string): { account: number; createdAt: string; data: unknown; png?: Buffer } | undefined {
+    if (!/^[\w-]{16}$/.test(id)) return undefined;
+    const row = this.#db.prepare("SELECT account, created_at, data, png FROM shares WHERE id = ?").get(id) as { account: number; created_at: string; data: string; png: Uint8Array | null } | undefined;
+    return row && { account: row.account, createdAt: row.created_at, data: JSON.parse(row.data), ...(row.png && { png: Buffer.from(row.png) }) };
+  }
+
+  /** How many results an account has shared. */
+  shareCount(accountId: number): number {
+    return (this.#db.prepare("SELECT COUNT(*) AS n FROM shares WHERE account = ?").get(accountId) as { n: number }).n;
+  }
+
+  /** Stops sharing: the link no longer opens. Only the owner's own shares; false when there was nothing to remove. */
+  deleteShare(id: string, accountId: number): boolean {
+    return Number(this.#db.prepare("DELETE FROM shares WHERE id = ? AND account = ?").run(id, accountId).changes) > 0;
   }
 
   close(): void {

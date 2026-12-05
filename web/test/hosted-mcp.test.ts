@@ -135,6 +135,31 @@ describe("hosted MCP server", { timeout: 240_000 }, () => {
     // The clean copy, as a team ships it.
     const clean = (await client.callTool({ name: "tulpar_result", arguments: { jobId, withoutFigmaIds: true } })).structuredContent as typeof r;
     expect(clean.files!.find((f) => f.path === "OrderCard.tsx")!.content).not.toContain("data-figma-id");
+
+    // Shared at a link of its own: its owner only, the same link twice; anyone with the link sees it; only the owner stops it.
+    const share = (job: string, headers: Record<string, string> = { authorization: `Bearer ${key}`, "content-type": "application/json" }) => fetch(`${server.url}/api/jobs/${job}/share`, { method: "POST", headers, body: "{}" });
+    expect((await share(jobId, { "content-type": "application/json" })).status).toBe(401);
+    expect((await share(jobId, { authorization: `Bearer ${key}`, "content-type": "text/plain" })).status).toBe(415);
+    const other = accounts.createToken(accounts.signIn({ githubId: 8, login: "someone-else" }).id, "mcp");
+    expect((await share(jobId, { authorization: `Bearer ${other}`, "content-type": "application/json" })).status).toBe(403);
+    const shared = (await (await share(jobId)).json()) as { id: string; url: string };
+    expect(shared.url).toBe(`/r/${shared.id}`);
+    expect(((await (await share(jobId)).json()) as { id: string }).id).toBe(shared.id);
+    const seen = await fetch(`${server.url}/api/shares/${shared.id}`);
+    expect(seen.headers.get("x-robots-tag")).toBe("noindex");
+    const view = (await seen.json()) as { name: string; project: string; status: string; mine: boolean; files: { path: string }[]; checks: unknown[] };
+    expect(view).toMatchObject({ name: "OrderCard", status: r.status, mine: false });
+    expect(view.project).toMatch(/carbon\/react/);
+    expect(view.files.map((f) => f.path).sort()).toEqual(["OrderCard.css", "OrderCard.test.tsx", "OrderCard.tsx"]);
+    expect(view.checks.length).toBeGreaterThan(10);
+    expect(((await (await fetch(`${server.url}/api/shares/${shared.id}`, { headers: { authorization: `Bearer ${key}` } })).json()) as { mine: boolean }).mine).toBe(true);
+    const page = await fetch(`${server.url}${shared.url}`);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('<meta name="robots" content="noindex">');
+    expect((await fetch(`${server.url}/api/shares/${shared.id}`, { method: "DELETE", headers: { authorization: `Bearer ${other}` } })).status).toBe(403);
+    expect((await fetch(`${server.url}/api/shares/${shared.id}`, { method: "DELETE", headers: { authorization: `Bearer ${key}` } })).status).toBe(200);
+    expect((await fetch(`${server.url}/api/shares/${shared.id}`)).status).toBe(404);
+    expect((await fetch(`${server.url}/api/shares/AAAAAAAAAAAAAAAA`)).status).toBe(404);
   });
 
   it("pauses verification unless it is turned on, since it builds and runs the caller's files", async () => {

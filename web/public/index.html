@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="author" content="Mamuti Aishan (Hasan)">
 <meta name="creator" content="Mamuti Aishan (Hasan)">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tulpar", "alternateName": ["Tulparsi", "Tulpar AI"], "url": "https://tulparsi.com/", "description": "Tulpar turns a Figma frame or a screenshot into a production UI component built with your own design system, then builds, renders and checks it against the design.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Web", "creator": {"@type": "Person", "name": "Mamuti Aishan", "alternateName": ["Hasan", "Mamuti Aishan (Hasan)"], "url": "https://tulparsi.com/about", "sameAs": ["https://github.com/hmamut39"]}, "author": {"@type": "Person", "name": "Mamuti Aishan", "alternateName": ["Hasan", "Mamuti Aishan (Hasan)"], "url": "https://tulparsi.com/about", "sameAs": ["https://github.com/hmamut39"]}, "publisher": {"@type": "Person", "name": "Mamuti Aishan", "alternateName": ["Hasan", "Mamuti Aishan (Hasan)"], "url": "https://tulparsi.com/about", "sameAs": ["https://github.com/hmamut39"]}, "offers": [{"@type": "Offer", "name": "Free trial", "price": "0", "priceCurrency": "USD"}, {"@type": "Offer", "name": "Pro", "price": "29", "priceCurrency": "USD"}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tulpar", "alternateName": ["Tulparsi", "Tulpar AI"], "url": "https://tulparsi.com/", "description": "Tulpar turns a Figma frame or a screenshot into a production UI component built with your own design system, then builds, renders and checks it against the design.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Web", "creator": {"@type": "Person", "name": "Mamuti Aishan", "alternateName": ["Hasan", "Mamuti Aishan (Hasan)"], "url": "https://tulparsi.com/about", "sameAs": ["https://github.com/hmamut39"]}, "author": {"@type": "Person", "name": "Mamuti Aishan", "alternateName": ["Hasan", "Mamuti Aishan (Hasan)"], "url": "https://tulparsi.com/about", "sameAs": ["https://github.com/hmamut39"]}, "publisher": {"@type": "Person", "name": "Mamuti Aishan", "alternateName": ["Hasan", "Mamuti Aishan (Hasan)"], "url": "https://tulparsi.com/about", "sameAs": ["https://github.com/hmamut39"]}, "offers": [{"@type": "Offer", "name": "Free trial", "price": "0", "priceCurrency": "USD"}, {"@type": "Offer", "name": "Pro", "price": "39", "priceCurrency": "USD"}]}</script>
 <link rel="canonical" href="https://tulparsi.com/">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -246,12 +246,14 @@
         </div>
         <div class="result-actions">
           <label id="cleanToggle" class="clean-toggle" hidden><input type="checkbox" id="clean"> Without Figma ids</label>
+          <button type="button" id="shareBtn" class="btn-secondary share-btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4M18 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm9 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>Share</button>
           <a id="download" class="btn-secondary" download>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m0 0 4-4m-4 4-4-4M4 20h16"/></svg>Download .zip
           </a>
         </div>
       </div>
       <p id="cleanNote" class="hint clean-note" aria-live="polite"></p>
+      <div id="shareBox" class="share-box" hidden><label for="shareUrl">Anyone with this link can see the result and its code.</label><div class="share-row"><input id="shareUrl" type="text" readonly><button type="button" class="btn-secondary" id="shareCopy">Copy link</button></div><p class="hint" id="shareStatus" role="status"></p></div>
       <div id="banner" class="banner"></div>
       <div class="tabs" role="tablist">
         <button role="tab" data-tab="report" aria-selected="true">Checks</button>

@@ -701,3 +701,19 @@ h1, h2, h3 { text-wrap: balance; }
 .hero-check { margin-top: 14px; }
 .sample-cta { margin-top: 22px; display: grid; justify-items: center; gap: 8px; text-align: center; }
 .sample-cta .btn-secondary { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
+
+/* Share */
+.share-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.share-btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
+.share-box { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--accent-soft); display: grid; gap: 8px; font-size: 13px; font-weight: 600; }
+.share-row { display: flex; gap: 8px; }
+.share-row input { flex: 1; min-width: 0; height: 40px; font-family: var(--font-mono); font-size: 13px; }
+.share-row .btn-secondary { border: 0; cursor: pointer; font: inherit; font-weight: 600; background: var(--surface); }
+.share-page { max-width: 900px; }
+.share-page h1 { margin-bottom: 4px; }
+.share-page .banner { margin-top: 18px; }
+.share-owner { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.share-owner .btn-secondary { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
+.share-cta { margin-top: 32px; padding: 22px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.share-cta h2 { margin: 0 0 6px; font: 700 20px/1.2 var(--font-display); }
+.share-cta .btn-hero { margin-right: 8px; }

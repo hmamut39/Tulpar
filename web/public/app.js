@@ -401,6 +401,9 @@ function showResult(job) {
   $("cleanToggle").hidden = !files.length;
   resetFeedback(job.id);
   $("feedback").hidden = false;
+  $("shareBtn").hidden = !signedIn() || !files.length;
+  $("shareBtn").disabled = false;
+  $("shareBox").hidden = true;
   resetChange(job);
   selectTab("report");
   show("result");
@@ -611,9 +614,40 @@ function showSample(s) {
   shownJob = "";
   $("fileTabs").innerHTML = files.map((f, i) => `<button type="button" data-file="${i}" aria-selected="${i === 0}">${esc(f.path)}</button>`).join("");
   showFile(0);
-  for (const id of ["download", "cleanToggle", "change", "feedback"]) $(id).hidden = true;
+  for (const id of ["download", "cleanToggle", "change", "feedback", "shareBtn", "shareBox"]) $(id).hidden = true;
   $("cleanNote").textContent = "";
   selectTab("report");
   show("result");
   if (window.innerWidth <= 900) $("result").scrollIntoView({ behavior: "smooth", block: "start" });
 }
+
+// Share: the result kept at a link of its own (/r/<id>) that its owner sends to someone. Signed in only.
+$("shareBtn").addEventListener("click", async () => {
+  const btn = $("shareBtn");
+  btn.disabled = true;
+  $("shareStatus").textContent = "";
+  try {
+    const res = await fetch(`/api/jobs/${shownJob}/share`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error ?? "Couldn't share this result. Try again.");
+    $("shareUrl").value = new URL(body.url, location.origin).href;
+    $("shareBox").hidden = false;
+    $("shareUrl").select();
+  } catch (err) {
+    $("shareBox").hidden = false;
+    $("shareUrl").value = "";
+    $("shareStatus").textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+$("shareCopy").addEventListener("click", async () => {
+  if (!$("shareUrl").value) return;
+  try {
+    await navigator.clipboard.writeText($("shareUrl").value);
+    $("shareStatus").textContent = "Link copied.";
+  } catch {
+    $("shareUrl").select();
+    $("shareStatus").textContent = "Select the link and copy it.";
+  }
+});

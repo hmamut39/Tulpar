@@ -93,6 +93,8 @@ export interface ProjectInfo {
 }
 
 const MAX_BODY = 12 * 1024 * 1024;
+/** Results one account can have shared at once. */
+const MAX_SHARES = 100;
 /** Clean URLs for the site's pages. */
 const PAGES: Record<string, string> = { "/": "/index.html", "/benchmark": "/benchmark.html", "/security": "/security.html", "/pricing": "/pricing.html", "/about": "/about.html", "/terms": "/terms.html", "/privacy": "/privacy.html", "/refunds": "/refunds.html", "/admin": "/admin.html", "/connect": "/connect.html", "/install": "/install.html", "/check": "/check.html" };
 
@@ -718,6 +720,62 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
         const fresh = accounts ? accounts.recordFeedback(record) : true;
         if (fresh) log(JSON.stringify({ event: "feedback", at: new Date().toISOString(), ...record, comment: comment ? true : undefined }));
         return json(res, fresh ? 200 : 409, fresh ? { ok: true } : { error: "Already rated, thank you." });
+      }
+
+      // A result shared at a link of its own (/r/<id>): only its owner shares it, from their account; anyone with the
+      // link can see it, and the owner can stop sharing. The job itself is kept an hour; the share until removed.
+      const shareJob = /^\/api\/jobs\/([a-f0-9-]{36})\/share$/.exec(path);
+      if (req.method === "POST" && shareJob && accounts) {
+        // JSON only: it needs a preflight no other site passes, so a page elsewhere cannot share someone's result.
+        if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Expected JSON." });
+        const asker = requester(req);
+        if (asker.badToken) return json(res, 401, { error: asker.badToken, signIn: true });
+        if (!asker.account) return json(res, 401, { error: "Sign in to share a result.", signIn: true });
+        const job = queue.get(shareJob[1]!);
+        if (!job || job.state !== "done" || !job.result) return json(res, 404, { error: "That result is no longer kept (results are kept for an hour). Generate it again to share it." });
+        if (job.owner !== ownerOf(undefined, asker.account)) return json(res, 403, { error: "Only whoever generated this result can share it." });
+        if (accounts.shareCount(asker.account.id) >= MAX_SHARES) return json(res, 429, { error: `You have ${MAX_SHARES} shared results. Stop sharing an older one first.` });
+        const r = job.result;
+        const data = {
+          name: job.input.name,
+          project: projects.find((p) => resolve(p.dir) === resolve(job.input.projectDir))?.label ?? basename(job.input.projectDir),
+          status: r.status,
+          attempts: r.attempts.length,
+          ...(job.input.change && { request: job.input.change.request }),
+          ...(r.departures?.length && { departures: r.departures }),
+          ...(r.report && {
+            checks: r.report.checks.map(({ id, title, status, summary, details }) => ({ id, title, status, summary, details })),
+            warnings: r.report.warnings,
+            ...(r.report.designNote && { designNote: r.report.designNote }),
+          }),
+          files: r.files,
+        };
+        const id = accounts.createShare(asker.account.id, job.id, data, job.png ? Buffer.from(job.png, "base64") : undefined);
+        log(JSON.stringify({ event: "share", at: new Date().toISOString(), account: asker.account.login, status: r.status }));
+        return json(res, 200, { id, url: `/r/${id}` });
+      }
+      const shareMatch = /^\/api\/shares\/([\w-]{16})(\/render\.png)?$/.exec(path);
+      if (shareMatch && accounts) {
+        const shared = accounts.share(shareMatch[1]!);
+        if (!shared) return json(res, 404, { error: "This link no longer shows a result: its owner stopped sharing it, or it never existed." });
+        if (req.method === "DELETE" && !shareMatch[2]) {
+          const asker = requester(req);
+          if (!asker.account || !accounts.deleteShare(shareMatch[1]!, asker.account.id)) return json(res, 403, { error: "Only whoever shared this result can stop sharing it." });
+          return json(res, 200, { deleted: true });
+        }
+        if (req.method === "GET" && shareMatch[2]) {
+          if (!shared.png) return json(res, 404, { error: "No render." });
+          res.writeHead(200, { "content-type": "image/png", "cache-control": "private, max-age=600", "x-robots-tag": "noindex" });
+          return res.end(shared.png);
+        }
+        if (req.method === "GET") {
+          res.setHeader("x-robots-tag", "noindex");
+          return json(res, 200, { ...(shared.data as object), sharedAt: shared.createdAt, hasRender: !!shared.png, mine: requester(req).account?.id === shared.account });
+        }
+      }
+      if (req.method === "GET" && /^\/r\/[\w-]{16}$/.test(path)) {
+        res.setHeader("x-robots-tag", "noindex");
+        return serveStatic(res, publicDir, "/share.html", false, req.headers["if-none-match"]);
       }
 
       const jobMatch = /^\/api\/jobs\/([a-f0-9-]{36})(\/render\.png|\/download\.zip)?$/.exec(path);
