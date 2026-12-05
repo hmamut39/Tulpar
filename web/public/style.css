@@ -42,7 +42,7 @@
     --accent: color-mix(in srgb, var(--indigo) 50%, var(--cloud));
     --accent-soft: color-mix(in srgb, var(--indigo) 22%, transparent);
     --danger-soft: color-mix(in srgb, var(--rose) 18%, transparent);
-    --danger: color-mix(in srgb, var(--rose) 62%, var(--cloud));
+    --danger: color-mix(in srgb, var(--rose) 50%, var(--cloud));
     --code-bg: color-mix(in srgb, var(--ink) 70%, black);
     --shadow: 0 0 0 1px var(--line);
     color-scheme: dark;
@@ -59,7 +59,7 @@
     --accent: color-mix(in srgb, var(--indigo) 50%, var(--cloud));
     --accent-soft: color-mix(in srgb, var(--indigo) 22%, transparent);
     --danger-soft: color-mix(in srgb, var(--rose) 18%, transparent);
-    --danger: color-mix(in srgb, var(--rose) 62%, var(--cloud));
+    --danger: color-mix(in srgb, var(--rose) 50%, var(--cloud));
     --code-bg: color-mix(in srgb, var(--ink) 70%, black);
     --shadow: 0 0 0 1px var(--line);
     color-scheme: dark;
@@ -660,3 +660,17 @@ h1, h2, h3 { text-wrap: balance; }
   .theme-track .c2 { right: 11px; top: 15px; }
   .nav-menu { width: 36px; height: 36px; }
 }
+
+/* Install: one card per place Tulpar works. */
+.install-grid { margin-top: 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.install-card { padding: 22px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); min-width: 0; }
+.install-card h2 { margin: 0; font: 700 20px/1.2 var(--font-display); }
+.install-card .hint { margin-top: 6px; }
+.install-card p { margin: 12px 0 0; }
+.install-card .btn-secondary { margin: 4px 6px 0 0; }
+.install-code { margin: 10px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--code-bg); color: var(--cloud); font: 13px/1.6 var(--font-mono); overflow-x: auto; }
+.install-card code { font-family: var(--font-mono); font-size: 0.92em; }
+@media (max-width: 760px) { .install-grid { grid-template-columns: minmax(0, 1fr); } }
+.about.install { max-width: 1040px; }
+.about.install .install-card { margin-top: 0; }
+.about.install .install-card h2 { font-size: 20px; margin: 0; }
