@@ -78,6 +78,30 @@ function stage(projectDir: string, files: { path: string; content: string }[]): 
   return { dir, rel: (p) => `${folder}/${safePath(p)}`.replace(/\\/g, "/"), done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
+export interface CheckItem {
+  kind: string;
+  file: string;
+  line?: number;
+  message: string;
+}
+
+/**
+ * The quick check of a component's files in a project's design system, with paths as the caller sent them: hard-coded
+ * values, invented tokens, unsafe code. No model runs. Used by the hosted MCP server and the site's Check page.
+ * Throws with a reason a person can act on when the files are refused (a path outside the folder, too many, too big).
+ */
+export async function checkFiles(projectDir: string, files: { path: string; content: string }[]): Promise<CheckItem[]> {
+  if (!files.length) throw new Error("Send at least one file.");
+  if (files.length > MAX_FILES) throw new Error(`At most ${MAX_FILES} files at a time.`);
+  const staged = stage(projectDir, files);
+  try {
+    const { findings } = await checkCommand(projectDir, files.map((f) => join(staged.dir, safePath(f.path)!)), { quiet: true });
+    return findings.map((f) => ({ ...f, file: relative(staged.dir, resolve(f.file)).replace(/\\/g, "/") }));
+  } finally {
+    staged.done();
+  }
+}
+
 const text = (s: string) => ({ content: [{ type: "text" as const, text: s }] });
 const refuse = (s: string) => ({ ...text(s), isError: true });
 
@@ -119,21 +143,14 @@ export function hostedServer(o: HostedOptions): McpServer {
       const p = project(args.project);
       if (!p) return unknown(args.project);
       if (!o.allow()) return refuse("This account has used its hourly allowance of hosted checks. Try again later.");
-      let staged: ReturnType<typeof stage>;
+      let back: CheckItem[];
       try {
-        staged = stage(p.dir, args.files);
+        back = await checkFiles(p.dir, args.files);
       } catch (e) {
         return refuse((e as Error).message);
       }
-      try {
-        const { findings } = await checkCommand(p.dir, args.files.map((f) => join(staged.dir, safePath(f.path)!)), { quiet: true });
-        // Paths as the caller sent them, not the server's folders.
-        const back = findings.map((f) => ({ ...f, file: relative(staged.dir, resolve(f.file)).replace(/\\/g, "/") }));
-        const summary = back.length ? back.map((f) => `${f.file}${f.line ? `:${f.line}` : ""} ${f.kind}: ${f.message}`).join("\n") : "No hard-coded values, no invented tokens, nothing unsafe.";
-        return { ...text(summary), structuredContent: { findings: back } };
-      } finally {
-        staged.done();
-      }
+      const summary = back.length ? back.map((f) => `${f.file}${f.line ? `:${f.line}` : ""} ${f.kind}: ${f.message}`).join("\n") : "No hard-coded values, no invented tokens, nothing unsafe.";
+      return { ...text(summary), structuredContent: { findings: back } };
     },
   );
 

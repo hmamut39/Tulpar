@@ -34,7 +34,7 @@ import { authFromEnv, clearSession, finishSignIn, sessionAccount, setSession, si
 import { applyEvent, billingFromEnv, checkoutUrl, portalUrl, revenue, syncCustomer, verifyWebhook, type BillingConfig, type Revenue } from "./billing.ts";
 import { addProject, type AddJob, type Framework } from "./custom-projects.ts";
 import { JobQueue, kitFileKey, type JobInput } from "./jobs.ts";
-import { hostedServer } from "./hosted-mcp.ts";
+import { checkFiles, hostedServer } from "./hosted-mcp.ts";
 import { backupFromEnv, startBackups } from "./backup.ts";
 import { startCanary } from "./canary.ts";
 import { startSelfCheck } from "./selfcheck.ts";
@@ -94,7 +94,7 @@ export interface ProjectInfo {
 
 const MAX_BODY = 12 * 1024 * 1024;
 /** Clean URLs for the site's pages. */
-const PAGES: Record<string, string> = { "/": "/index.html", "/benchmark": "/benchmark.html", "/security": "/security.html", "/pricing": "/pricing.html", "/about": "/about.html", "/terms": "/terms.html", "/privacy": "/privacy.html", "/refunds": "/refunds.html", "/admin": "/admin.html", "/connect": "/connect.html", "/install": "/install.html" };
+const PAGES: Record<string, string> = { "/": "/index.html", "/benchmark": "/benchmark.html", "/security": "/security.html", "/pricing": "/pricing.html", "/about": "/about.html", "/terms": "/terms.html", "/privacy": "/privacy.html", "/refunds": "/refunds.html", "/admin": "/admin.html", "/connect": "/connect.html", "/install": "/install.html", "/check": "/check.html" };
 
 export function listProjects(repoRoot: string): ProjectInfo[] {
   // The built-in examples, then design systems added from the page (out/projects).
@@ -485,6 +485,32 @@ export function startServer(options: ServerOptions, port: number): Promise<{ url
         }
         log(JSON.stringify({ event: "stripe", at: new Date().toISOString(), type: event.type, result }));
         return json(res, 200, { received: true });
+      }
+
+      // The site's Check page: a component's files checked in a built-in design system (hard-coded values, invented
+      // tokens, unsafe code). No model runs, so it is free on every plan; it shares the hourly allowance of hosted MCP
+      // calls, since it uses the same machine. Only from the site or with a key: JSON needs a preflight no other site passes.
+      if (req.method === "POST" && path === "/api/check") {
+        if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { error: "Expected JSON." });
+        const asker = requester(req);
+        if (asker.badToken) return json(res, 401, { error: asker.badToken, signIn: true });
+        if (auth && !asker.account) return json(res, 401, { error: "Sign in with GitHub to check your code. Checks are free on every plan.", signIn: true });
+        const body = await readJson(req);
+        const project = projects.filter(usable).find((p) => p.id === String(body.project ?? ""));
+        if (!project) return json(res, 400, { error: "Choose a design system." });
+        const files = Array.isArray(body.files) ? body.files : [];
+        if (!files.every((f) => f && typeof f === "object" && typeof f.path === "string" && typeof f.content === "string")) return json(res, 400, { error: "Each file needs a name and its code." });
+        const caller = asker.account ? asker.account.id : -1;
+        const recent = (mcpCalls.get(caller) ?? []).filter((t) => Date.now() - t < 3_600_000);
+        if (recent.length >= MCP_PER_HOUR) return json(res, 429, { error: `You have run ${MCP_PER_HOUR} checks in the last hour. Try again later.` });
+        recent.push(Date.now());
+        mcpCalls.set(caller, recent);
+        try {
+          const findings = await checkFiles(project.dir, files.map((f: { path: string; content: string }) => ({ path: f.path.trim(), content: f.content })));
+          return json(res, 200, { findings });
+        } catch (err) {
+          return json(res, 400, { error: (err as Error).message });
+        }
       }
 
       if (req.method === "POST" && path === "/api/projects") {

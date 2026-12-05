@@ -11,7 +11,7 @@ import { startServer } from "../src/server.ts";
 
 const repo = resolve(import.meta.dirname, "../..");
 const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
-const PAGES = ["/", "/pricing", "/about", "/install", "/benchmark", "/security", "/connect", "/terms", "/privacy", "/refunds", "/no-such-page"];
+const PAGES = ["/", "/pricing", "/about", "/install", "/check", "/benchmark", "/security", "/connect", "/terms", "/privacy", "/refunds", "/no-such-page"];
 
 describe("accessibility of the web pages", { timeout: 120_000 }, () => {
   let server: { url: string; close: () => Promise<void> };
