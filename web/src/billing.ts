@@ -20,7 +20,8 @@ export interface BillingConfig {
 export function billingFromEnv(): BillingConfig | undefined {
   const { STRIPE_SECRET_KEY, STRIPE_PRICE_ID, STRIPE_WEBHOOK_SECRET, TULPAR_ORIGIN } = process.env;
   if (!STRIPE_SECRET_KEY || !STRIPE_PRICE_ID || !STRIPE_WEBHOOK_SECRET) return undefined;
-  return { secretKey: STRIPE_SECRET_KEY, priceId: STRIPE_PRICE_ID, webhookSecret: STRIPE_WEBHOOK_SECRET, origin: TULPAR_ORIGIN || "http://localhost:4173" };
+  // The price new subscribers get: TULPAR_PRO_PRICE_ID (fly.toml; a price id is not a secret) over the older secret.
+  return { secretKey: STRIPE_SECRET_KEY, priceId: process.env.TULPAR_PRO_PRICE_ID || STRIPE_PRICE_ID, webhookSecret: STRIPE_WEBHOOK_SECRET, origin: TULPAR_ORIGIN || "http://localhost:4173" };
 }
 
 /** A form-encoded call to the Stripe API. Nested objects use Stripe's bracket notation. */
@@ -51,6 +52,21 @@ async function customerFor(account: Account, accounts: Accounts, config: Billing
   return customer.id;
 }
 
+/**
+ * Every price of Tulpar Pro, past and present: those marked tulpar_plan=pro in Stripe (stripe-setup.ts marks each),
+ * and the one new subscribers get. A price change leaves earlier subscribers on their price, still Pro, still
+ * counted. Asked again every ten minutes.
+ */
+const PRICE_IDS = new Map<string, { at: number; ids: Set<string> }>();
+export async function tulparPriceIds(config: Pick<BillingConfig, "secretKey" | "priceId">, fetchImpl?: typeof fetch): Promise<Set<string>> {
+  const known = PRICE_IDS.get(config.secretKey);
+  if (known && Date.now() - known.at < 600_000 && known.ids.has(config.priceId)) return known.ids;
+  const list = await stripe<{ data: { id: string; metadata?: Record<string, string> }[] }>(config, "GET", "/prices", { limit: 100 }, fetchImpl);
+  const ids = new Set([config.priceId, ...list.data.filter((pr) => pr.metadata?.tulpar_plan === "pro").map((pr) => pr.id)]);
+  PRICE_IDS.set(config.secretKey, { at: Date.now(), ids });
+  return ids;
+}
+
 type Subscription = { status: string; current_period_start?: number; items: { data: { current_period_start?: number; price: { id: string } }[] } };
 const STANDING: Record<string, number> = { active: 3, trialing: 3, past_due: 2, unpaid: 2, incomplete: 1 };
 
@@ -61,7 +77,8 @@ const STANDING: Record<string, number> = { active: 3, trialing: 3, past_due: 2, 
  */
 export async function currentSubscription(customer: string, config: BillingConfig, fetchImpl?: typeof fetch): Promise<{ status: string; periodStart?: number }> {
   const list = await stripe<{ data: Subscription[] }>(config, "GET", "/subscriptions", { customer, status: "all", limit: 20 }, fetchImpl);
-  const tulpar = list.data.filter((s) => s.items.data.some((i) => i.price.id === config.priceId));
+  const ours = await tulparPriceIds(config, fetchImpl);
+  const tulpar = list.data.filter((s) => s.items.data.some((i) => ours.has(i.price.id)));
   const best = tulpar.sort((a, b) => (STANDING[b.status] ?? 0) - (STANDING[a.status] ?? 0))[0];
   if (!best || !(STANDING[best.status] ?? 0)) return { status: "canceled" };
   return { status: best.status, periodStart: best.current_period_start ?? best.items.data[0]?.current_period_start };
@@ -162,12 +179,14 @@ export async function revenue(config: BillingConfig, days = 30, fetchImpl?: type
   let subscribers = 0;
   let mrrCents = 0;
   let currency = "usd";
+  const ids = await tulparPriceIds(config, fetchImpl);
   for (const status of ["active", "trialing"]) {
-    const subs = await stripe<{ data: Sub[] }>(config, "GET", "/subscriptions", { price: config.priceId, status, limit: 100 }, fetchImpl);
+    const subs = await stripe<{ data: Sub[] }>(config, "GET", "/subscriptions", { status, limit: 100 }, fetchImpl);
     for (const s of subs.data) {
+      if (!s.items.data.some((i) => ids.has(i.price.id))) continue;
       subscribers++;
       for (const item of s.items.data) {
-        if (item.price.id !== config.priceId) continue;
+        if (!ids.has(item.price.id)) continue;
         mrrCents += (item.price.unit_amount ?? 0) * (item.quantity ?? 1);
         currency = item.price.currency;
       }
@@ -177,7 +196,7 @@ export async function revenue(config: BillingConfig, days = 30, fetchImpl?: type
   const invoices = await stripe<{ data: Invoice[] }>(config, "GET", "/invoices", { status: "paid", created: { gte: since }, limit: 100 }, fetchImpl);
   let collectedCents = 0;
   for (const inv of invoices.data) {
-    const ours = inv.lines.data.filter((l) => (l.price?.id ?? l.pricing?.price_details?.price) === config.priceId);
+    const ours = inv.lines.data.filter((l) => ids.has(l.price?.id ?? l.pricing?.price_details?.price ?? ""));
     if (!ours.length) continue;
     // A paid invoice for Tulpar alone: what was paid. A mixed one: Tulpar's lines only.
     collectedCents += ours.length === inv.lines.data.length ? inv.amount_paid : ours.reduce((n, l) => n + l.amount, 0);

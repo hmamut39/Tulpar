@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ScriptedLlm } from "@tulpar/core";
 import { Accounts } from "../src/accounts.ts";
-import { applyEvent, verifyWebhook } from "../src/billing.ts";
+import { applyEvent, currentSubscription, verifyWebhook } from "../src/billing.ts";
 import { startServer } from "../src/server.ts";
 
 const repo = resolve(import.meta.dirname, "../..");
@@ -157,6 +157,8 @@ describe("web API with sign-in and payments", () => {
       if (url.endsWith("/billing_portal/sessions")) return ok({ url: "https://billing.stripe.com/p/session/x" });
       // The customer's subscriptions as Stripe has them now: active once the test has subscribed them.
       const active = { status: "active", items: { data: [{ quantity: 1, current_period_start: Math.floor(Date.now() / 1000), price: { id: "price_pro", unit_amount: 2900, currency: "usd" } }] } };
+      // Tulpar Pro's prices: the current one, and an older one subscribers may still be on.
+      if (url.includes("/v1/prices")) return ok({ data: [{ id: "price_pro", metadata: { tulpar_plan: "pro" } }, { id: "price_pro_2026", metadata: { tulpar_plan: "pro" } }, { id: "price_other", metadata: {} }] });
       if (url.includes("/v1/subscriptions")) return ok({ data: url.includes("status=active") || (url.includes("status=all") && stripeState.subscribed) ? [active] : [] });
       // Two paid invoices: one for Tulpar, one for another product on the same Stripe account.
       if (url.includes("/v1/invoices")) return ok({ data: [{ amount_paid: 2900, currency: "usd", lines: { data: [{ amount: 2900, pricing: { price_details: { price: "price_pro" } } }] } }, { amount_paid: 1500, currency: "usd", lines: { data: [{ amount: 1500, price: { id: "price_other" } }] } }] });
@@ -343,5 +345,23 @@ describe("web API with sign-in and payments", () => {
       expect((await res.json()).error).toBe(`This page needs 4 generations (one per section, one for the page); you have ${before} left.`);
       expect(after).toBe(before);
     }
+  });
+});
+
+describe("a price change", () => {
+  it("keeps subscribers on an earlier Tulpar Pro price Pro, and never counts another product's price", async () => {
+    const sub = (price: string) => ({ data: [{ status: "active", items: { data: [{ current_period_start: 1_800_000_000, price: { id: price } }] } }] });
+    let onPrice = "price_pro_2026";
+    const fake = (async (input: string | URL) => {
+      const url = String(input);
+      const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+      if (url.includes("/v1/prices")) return ok({ data: [{ id: "price_pro_39", metadata: { tulpar_plan: "pro" } }, { id: "price_pro_2026", metadata: { tulpar_plan: "pro" } }, { id: "price_other", metadata: {} }] });
+      if (url.includes("/v1/subscriptions")) return ok(sub(onPrice));
+      return new Response("{}", { status: 404 });
+    }) as typeof fetch;
+    const config = { secretKey: "sk_price_change", priceId: "price_pro_39", webhookSecret: "w", origin: "http://localhost" };
+    expect(await currentSubscription("cus_old", config, fake)).toMatchObject({ status: "active" });
+    onPrice = "price_other";
+    expect(await currentSubscription("cus_other", config, fake)).toEqual({ status: "canceled" });
   });
 });

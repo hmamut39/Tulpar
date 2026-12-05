@@ -18,6 +18,12 @@ kill_timeout = "300s"
   PORT = "8080"
   TULPAR_TRUST_PROXY = "1"
   TULPAR_RUNS_PER_HOUR = "10"
+  # Pricing (decided 2026-12-05, option B): Pro $39 a month for 25 generations, a 3-generation trial; checks and
+  # verifications use no generations. The Stripe price new subscribers get (earlier Pro prices stay Pro: billing.ts).
+  TULPAR_PRO_PRICE_ID = "price_1UjMEnHlo9RrRvz2wz0CnlCE"
+  TULPAR_PRO_PRICE_LABEL = "$39"
+  TULPAR_PRO_GENERATIONS = "25"
+  TULPAR_TRIAL_GENERATIONS = "3"
   # Who may open the owner's dashboard and pause generation: GitHub account ids, which never change hands (a login can).
   TULPAR_ADMIN_IDS = "250864831"
   # Daily caps on generations, kept in the accounts database (web/src/server.ts dailyRefusal): all of them, and the

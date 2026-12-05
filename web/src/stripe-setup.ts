@@ -1,6 +1,6 @@
 // One-time Stripe setup for Tulpar's Pro plan, from the STRIPE_SECRET_KEY in .env:
 //
-//   node web/src/stripe-setup.ts [--origin https://tulparsi.com] [--price 2900]
+//   node web/src/stripe-setup.ts [--origin https://tulparsi.com] [--price 3900]
 //
 // Creates (or finds, so it can run again) the "Tulpar Pro" product and its monthly price, the
 // webhook endpoint for subscription events, and a customer billing-portal configuration. The price
@@ -12,7 +12,7 @@ import { parseArgs } from "node:util";
 import { loadDotEnv } from "@tulpar/cli/env";
 import { stripe } from "./billing.ts";
 
-const { values } = parseArgs({ options: { origin: { type: "string", default: "https://tulparsi.com" }, price: { type: "string", default: "2900" } } });
+const { values } = parseArgs({ options: { origin: { type: "string", default: "https://tulparsi.com" }, price: { type: "string", default: "3900" } } });
 loadDotEnv();
 const secretKey = process.env.STRIPE_SECRET_KEY;
 if (!secretKey) {
@@ -28,7 +28,7 @@ type List<T> = { data: T[] };
 // Product and price: found by a metadata marker, so a second run reuses them.
 const products = await stripe<List<{ id: string; metadata: Record<string, string> }>>(config, "GET", "/products", { limit: 100, active: true });
 let product = products.data.find((p) => p.metadata.tulpar_plan === "pro");
-product ??= await stripe<{ id: string; metadata: Record<string, string> }>(config, "POST", "/products", { name: "Tulpar Pro", description: `${process.env.TULPAR_PRO_GENERATIONS || 300} verified component generations a month`, statement_descriptor: "TULPAR", metadata: { tulpar_plan: "pro" } });
+product ??= await stripe<{ id: string; metadata: Record<string, string> }>(config, "POST", "/products", { name: "Tulpar Pro", description: `${process.env.TULPAR_PRO_GENERATIONS || 25} verified component generations a month`, statement_descriptor: "TULPAR", metadata: { tulpar_plan: "pro" } });
 // Card statements say TULPAR even when the Stripe account is shared with another product.
 if ((product as { statement_descriptor?: string }).statement_descriptor !== "TULPAR") await stripe(config, "POST", `/products/${product.id}`, { statement_descriptor: "TULPAR" });
 console.log(`✓ product ${product.id}`);
