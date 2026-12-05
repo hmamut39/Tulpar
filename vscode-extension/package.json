@@ -1,8 +1,8 @@
 {
   "name": "tulpar",
   "displayName": "Tulpar — Figma & screenshots to verified components",
-  "description": "Turn a Figma frame or a screenshot into a component built with your design system — React, Vue, Angular, Svelte or Web Components — then build, render and check it against the design before you see it.",
-  "version": "1.4.1",
+  "description": "Turn a Figma frame or a screenshot into a component built with your design system — React, Vue, Angular, Svelte, Web Components, Flutter, Blazor, Leptos, Jetpack Compose or Vaadin — then build, render and run 15 checks against the design before you see it.",
+  "version": "1.4.2",
   "publisher": "tulparsi",
   "author": { "name": "Mamuti Aishan (Hasan)" },
   "license": "SEE LICENSE IN LICENSE.txt",
@@ -13,7 +13,7 @@
   "repository": { "type": "git", "url": "https://github.com/hmamut39/Tulpar" },
   "engines": { "vscode": "^1.100.0" },
   "categories": ["AI", "Other"],
-  "keywords": ["figma", "design system", "screenshot to code", "design to code", "react", "vue", "angular", "web components", "component generator", "ui"],
+  "keywords": ["figma", "design system", "screenshot to code", "design to code", "react", "vue", "angular", "svelte", "web components", "flutter", "blazor", "tailwind", "shadcn", "carbon", "mcp", "verification", "accessibility", "component generator", "ui"],
   "main": "./extension.js",
   "activationEvents": ["onStartupFinished", "onUri"],
   "contributes": {

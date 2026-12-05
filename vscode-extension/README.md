@@ -2,7 +2,7 @@
 
 **Figma frames and screenshots in, verified components out — built with your design system.**
 
-Tulpar writes the component with your design system's real components and tokens (Carbon, Material UI, Chakra UI, Radix Themes, PrimeNG, Element Plus, Shoelace, or your own from npm). Then it builds the component, renders it in a sandboxed browser and checks it against the design before you see it. Anything that fails goes back to the model to fix, and the report tells you what it checked and what it couldn't.
+Tulpar writes the component with your design system's real components and tokens (Carbon, Material UI, Chakra UI, Radix Themes, shadcn/ui, PrimeNG, Element Plus, Shoelace, Material 3, MudBlazor, Fluent UI, Thaw or Aura). Then it builds the component, renders it in a sandboxed browser and checks it against the design before you see it. Anything that fails goes back to the model to fix, and the report tells you what it checked and what it couldn't.
 
 Frameworks: **React, Vue, Angular, Svelte, Web Components, Flutter, Blazor (C#), Leptos (Rust), Jetpack Compose (Kotlin), Vaadin (Java)**. You pick the language and styling your team writes: TypeScript or JavaScript with CSS, CSS Modules, SCSS, Less, Tailwind CSS, styled-components or Emotion.
 
@@ -14,20 +14,25 @@ Frameworks: **React, Vue, Angular, Svelte, Web Components, Flutter, Blazor (C#),
 3. Choose the design system, the language and styling, and paste a Figma frame link (in Figma: select the frame → right-click → *Copy link to selection*) or pick a screenshot.
 4. Name the component and choose the folder. Tulpar writes the files, opens the component and shows the verification report. The final render opens beside your code.
 
-## What gets checked
+## What gets checked (15 checks)
 
+- **Build and render:** it compiles, and it draws in a real browser.
 - **Design-system components:** the right ones are used, and none are invented.
-- **Tokens:** no hard-coded colours, spacing or type, and each token used for what it means.
+- **Colours, type and spacing:** from tokens, never hard-coded, and each token used for what it means.
 - **Layout:** every element's position and size against the design.
 - **Text and typeface:** as designed.
 - **Pixels:** the render compared with the design or screenshot.
 - **Tests:** the generated tests run in a real browser.
+- **States:** hover, pressed and focus are visible and keep the layout.
+- **Accessible:** no WCAG A or AA violations in the component's markup.
+- **Reusable:** content comes in as inputs, with the design's values as defaults.
+- **Safety:** no network calls, secrets, code from strings or raw HTML.
 
 ## Privacy
 
 - Your Figma token is kept in VS Code's encrypted secret storage. It is sent only with a generation, to read that frame, and is never stored on the server.
 - Designs and generated code are deleted from the server within an hour, and working files on disk as soon as the generation finishes.
-- Generated code runs only in a sandboxed browser with the network blocked.
+- Generated code is built and run only in an isolated sandbox that holds no secrets and has no way out to the internet.
 - To disconnect every app from your account, use **Sign out of all apps** at [tulparsi.com/connect](https://tulparsi.com/connect).
 
 ## Commands
